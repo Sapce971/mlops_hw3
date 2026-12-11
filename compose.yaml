@@ -1,0 +1,104 @@
+name: nimbusdesk
+
+x-app-image: &app-image
+  image: nimbusdesk-app:local
+  pull_policy: never
+
+x-service-env: &service-env
+  PGHOST: db
+  PGDATABASE: nimbusdesk
+  PGUSER: nimbusdesk
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Run make init}
+  TOKEN_ALICE: ${TOKEN_ALICE:?Set TOKEN_ALICE in .env}
+  TOKEN_ANTON: ${TOKEN_ANTON:?Set TOKEN_ANTON in .env}
+  TOKEN_BORIS: ${TOKEN_BORIS:?Set TOKEN_BORIS in .env}
+  TOKEN_OLGA: ${TOKEN_OLGA:?Set TOKEN_OLGA in .env}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_DB: nimbusdesk
+      POSTGRES_USER: nimbusdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make init}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nimbusdesk", "-d", "nimbusdesk"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  phoenix:
+    image: arizephoenix/phoenix:11.35.0
+    environment:
+      PHOENIX_WORKING_DIR: /data
+    ports:
+      - "127.0.0.1:${PHOENIX_PORT}:6006"
+    volumes:
+      - phoenix_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6006/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  domain:
+    <<: *app-image
+    command: uvicorn app.domain:app --host 0.0.0.0 --port 8100
+    environment: *service-env
+    ports:
+      - "127.0.0.1:${DOMAIN_PORT}:8100"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  agent:
+    <<: *app-image
+    build: .
+    command: uvicorn app.agent:app --host 0.0.0.0 --port 8000
+    environment:
+      <<: *service-env
+      DOMAIN_URL: http://domain:8100
+      PHOENIX_URL: http://phoenix:6006
+      LLM_BASE_URL: ${LLM_BASE_URL:?Set LLM_BASE_URL}
+      LLM_MODEL: ${LLM_MODEL:?Set LLM_MODEL}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:?Set EMBED_BASE_URL}
+      EMBED_MODEL: ${EMBED_MODEL:?Set EMBED_MODEL}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      HEALTH_TIMEOUT: ${HEALTH_TIMEOUT:-5}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${APP_PORT}:8000"
+    depends_on:
+      domain:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  ollama:
+    image: ollama/ollama:0.12.3
+    profiles: [ollama]
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+volumes:
+  postgres_data:
+  phoenix_data:
+  ollama_data:
