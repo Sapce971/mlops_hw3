@@ -1,6 +1,7 @@
 """One running request per dialog, durable history and validated personal context."""
 
 import asyncio
+import os
 from contextlib import aclosing
 from uuid import UUID
 
@@ -243,10 +244,18 @@ async def finish(db, user_id, request, trace, answer, sources, proposal):
             "sources": sources, "trace": trace, "proposal": proposal, **saved}
 
 
+def agent_config(embedding_model: str, chat_model: str, settings=SETTINGS) -> dict:
+    """One representation for request fingerprints and the experiment manifest."""
+    return {
+        "rag": settings, "dialog": CONFIG, "tools": tools.CONFIG, "functions": tools.FUNCTIONS,
+        "budgets": runtime.LIMITS, "embedding_model": embedding_model, "chat_model": chat_model,
+        "model_timeout_seconds": float(os.environ["MODEL_TIMEOUT"]),
+    }
+
+
 async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str,
                embeddings: ModelAPI, chat: ModelAPI, client, *, events: Events | None = None):
-    config = fingerprint([CONFIG, SETTINGS, tools.CONFIG, tools.FUNCTIONS, runtime.LIMITS,
-                          embeddings.endpoint.model, chat.endpoint.model])
+    config = fingerprint(agent_config(embeddings.endpoint.model, chat.endpoint.model))
     with runtime.span("request.begin"):
         request = await begin(db, user_id, dialog_id, key, query, config)
     run = runtime.CURRENT.get()

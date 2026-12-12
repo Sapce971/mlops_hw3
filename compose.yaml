@@ -66,6 +66,7 @@ services:
     environment:
       <<: *service-env
       DOMAIN_URL: http://domain:8100
+      NIMBUSDESK_CONFIG: ${NIMBUSDESK_CONFIG:-baseline}
       PHOENIX_URL: http://phoenix:6006
       LLM_BASE_URL: ${LLM_BASE_URL:?Set LLM_BASE_URL}
       LLM_MODEL: ${LLM_MODEL:?Set LLM_MODEL}

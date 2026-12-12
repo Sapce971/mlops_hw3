@@ -1,7 +1,10 @@
-.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces smoke-agent metrics storage-ready seed reindex test-storage test dev dev-extra down clean
+.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces smoke-agent smoke-experiment metrics storage-ready seed reindex test-storage test dev dev-extra freeze down clean
 
-TEST_RUN = docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro -v ./evaluation:/srv/evaluation:ro agent
+EVAL_RUN = docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./evaluation:/srv/evaluation:ro
+TEST_RUN = $(EVAL_RUN) -v ./tests:/srv/tests:ro agent
 ATTEMPT ?= 1
+CONFIG ?= baseline
+export NIMBUSDESK_CONFIG = $(CONFIG)
 
 init:
 	python3 tools/init_env.py
@@ -43,7 +46,8 @@ smoke-rag: TEST_PATTERN = smoke_rag.py
 smoke-memory: TEST_PATTERN = smoke_memory.py
 smoke-stream: TEST_PATTERN = smoke_stream.py
 smoke-agent: TEST_PATTERN = dev_agent.py
-test-storage test smoke-rag smoke-memory smoke-stream smoke-agent: storage-ready
+smoke-experiment: TEST_PATTERN = smoke_experiment.py
+test-storage test smoke-rag smoke-memory smoke-stream smoke-agent smoke-experiment: storage-ready
 	$(TEST_RUN) python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
 
 dev: SUITE = dev
@@ -55,6 +59,10 @@ dev dev-extra: storage-ready
 		mv "$$path" "$$path.jsonl"; \
 		$(TEST_RUN) python -u -m evaluation.run $(SUITE) --attempt $(ATTEMPT) > "$$path.jsonl"; \
 		python3 -m evaluation.grade $(SUITE) "$$path.jsonl"
+
+freeze: build
+	mkdir -p results
+	$(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results agent python -m evaluation.freeze
 
 down:
 	docker compose --profile ollama down

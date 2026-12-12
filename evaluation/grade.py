@@ -188,6 +188,11 @@ def grade(case, rules, row):
         if op == "message":
             result["checks"] = message_checks(step, result, next(checks), case.get("required_retrieved_documents", []))
         errors = result["checks"]["errors"]
+        if op in {"message", "cancel_message"} and "config_version" in row:
+            if result.get("config") != row["config_version"]:
+                errors.append("config_mismatch")
+            if "retrieval" in result and result["retrieval"]["method"] != row["method"]:
+                errors.append("method_mismatch")
         if op == "capture_proposal":
             captures.add(step["save_as"])
             if not result.get("captured"):

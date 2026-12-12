@@ -11,8 +11,8 @@ from time import monotonic
 
 from psycopg import sql
 
-from app import rag, tools
-from app.knowledge import fingerprint
+from app import dialogs, rag, tools
+from app.knowledge import PROFILE, fingerprint
 from app.seed import DATA, isolated_scenario, seed
 from app.storage import connect, schema_name
 from .evidence import inspect_http, inspect_message, metrics, rows
@@ -251,7 +251,9 @@ class Attempt:
 
 def run_case(case, manager, template, number):
     started = monotonic()
+    config = dialogs.agent_config(os.environ["EMBED_MODEL"], os.environ["LLM_MODEL"])
     evidence = {"case_id": case["case_id"], "category": case["category"], "case_hash": fingerprint(case),
+                "profile": PROFILE, "config_version": fingerprint(config), "method": rag.SEARCH["method"],
                 "attempt": number, "model": os.environ["LLM_MODEL"], "embedding": os.environ["EMBED_MODEL"],
                 "generation": {"planner_temperature": tools.LIMITS["temperature"],
                                "answer_temperature": rag.ANSWER["temperature"], "seed": None},

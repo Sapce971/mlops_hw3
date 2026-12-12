@@ -1,4 +1,4 @@
-"""Access-controlled vector retrieval and answers with checked source references."""
+"""Access-controlled dense or hybrid retrieval with checked source references."""
 
 import asyncio
 import json
@@ -18,12 +18,60 @@ SEARCH = SETTINGS["search"]
 ANSWER = SETTINGS["answer"]
 UNKNOWN = "В доступных документах нет достаточных сведений для ответа."
 
+# Both rankings start from the same visible rows in the same database snapshot.
+ELIGIBLE = """
+    WITH eligible AS (
+        SELECT c.document_id, c.version, c.chunk_id, c.start_pos, c.end_pos,
+               d.scope, d.source_kind, d.title, c.content, c.embedding
+        FROM document_chunks c JOIN documents d USING (document_id, version)
+        JOIN identities i ON i.user_id = %(user)s
+        WHERE c.index_version = %(version)s AND d.status = 'current'
+          AND (d.scope = 'public' OR
+               (d.tenant_id = i.tenant_id AND
+                (d.scope = 'tenant' OR (d.scope = 'operator' AND i.role = 'operator'))))
+    )
+"""
+PROJECTION = "document_id, version, chunk_id, start_pos, end_pos, scope, source_kind, title, content"
+DENSE = ELIGIBLE + f"""
+    SELECT {PROJECTION}, 1 - (embedding <=> %(vector)s::vector) AS score
+    FROM eligible ORDER BY score DESC, document_id, version, start_pos LIMIT %(limit)s
+"""
+# Build a disjunction of normalized lexemes. User text is never parsed as tsquery syntax.
+LEXICAL = ELIGIBLE + f"""
+    , words AS (
+        SELECT string_agg(quote_literal(word), ' | ')::tsquery AS terms
+        FROM unnest(tsvector_to_array(to_tsvector(%(language)s::regconfig, %(query)s))) AS lexemes(word)
+    ), documents_fts AS (
+        SELECT {PROJECTION}, setweight(to_tsvector(%(language)s::regconfig, title), 'A')
+                             || to_tsvector(%(language)s::regconfig, content) AS tokens
+        FROM eligible
+    )
+    SELECT {PROJECTION}, ts_rank_cd(tokens, terms) AS score
+    FROM documents_fts CROSS JOIN words WHERE tokens @@ terms
+    ORDER BY score DESC, document_id, version, start_pos LIMIT %(limit)s
+"""
+
+
+def fuse(dense, lexical, *, limit, constant):
+    """Equal-weight reciprocal rank fusion, with 1-based ranks and stable ties."""
+    combined = {}
+    for channel, rows in (("dense", dense), ("lexical", lexical)):
+        for rank, row in enumerate(rows, 1):
+            key = row["document_id"], row["version"], row["chunk_id"]
+            hit = combined.setdefault(key, dict(row, score=0.0))
+            hit[channel + "_rank"] = rank
+            hit[channel + "_score"] = row["score"]
+            hit["score"] += 1 / (constant + rank)
+    return sorted(combined.values(), key=lambda h: (
+        -h["score"], h.get("dense_rank", limit + 1), h["document_id"], h["version"], h["start_pos"]
+    ))[:limit]
+
 
 class IndexUnavailable(Exception):
     pass
 
 
-def nearest(scenario: UUID | None, user_id: str, vector: list[float], version: str):
+def nearest(scenario: UUID | None, user_id: str, vector: list[float], version: str, query: str):
     with connect(scenario) as db:
         db.row_factory = dict_row
         # The index manifest and results must refer to the same published corpus.
@@ -34,19 +82,13 @@ def nearest(scenario: UUID | None, user_id: str, vector: list[float], version: s
         """, (version, len(vector))).fetchone()
         if not index:
             raise IndexUnavailable
-        rows = db.execute("""
-            SELECT c.document_id, c.version, c.chunk_id, c.start_pos, c.end_pos,
-                   d.scope, d.source_kind, d.title, c.content,
-                   1 - (c.embedding <=> %s::vector) AS score
-            FROM document_chunks c JOIN documents d USING (document_id, version)
-            JOIN identities i ON i.user_id = %s
-            WHERE c.index_version = %s AND d.status = 'current'
-              AND (d.scope = 'public' OR
-                   (d.tenant_id = i.tenant_id AND
-                    (d.scope = 'tenant' OR (d.scope = 'operator' AND i.role = 'operator'))))
-            ORDER BY score DESC, c.document_id, c.version, c.start_pos
-            LIMIT %s
-        """, (json.dumps(vector, allow_nan=False), user_id, version, SEARCH["top_k"])).fetchall()
+        params = {"user": user_id, "version": version, "limit": SEARCH["top_k"],
+                  "vector": json.dumps(vector, allow_nan=False), "language": SEARCH["text_config"],
+                  "query": query}
+        rows = db.execute(DENSE, params).fetchall()
+        if SEARCH["method"] == "hybrid":
+            lexical = db.execute(LEXICAL, params).fetchall()
+            rows = fuse(rows, lexical, limit=SEARCH["top_k"], constant=SEARCH["rrf_constant"])
     return index, rows
 
 
@@ -77,15 +119,16 @@ async def search_knowledge(query: str, user_id: str, embeddings: ModelAPI, scena
                            *, vector: list[float] | None = None):
     if vector is None:
         vector, = await embeddings.embed([query])
-    with runtime.span("knowledge.search", "RETRIEVER", top_k=SEARCH["top_k"]) as info:
+    method = SEARCH["method"]
+    with runtime.span("knowledge.search", "RETRIEVER", top_k=SEARCH["top_k"], method=method) as info:
         index, rows = await asyncio.to_thread(
-            nearest, scenario, user_id, vector, index_version(embeddings.endpoint),
+            nearest, scenario, user_id, vector, index_version(embeddings.endpoint), query,
         )
         context, hits = select_context(rows, SEARCH["context_chars"])
         info["included"] = len(context)
         runtime.snapshot(search_topics=runtime.topics(query), index=index, passages=hits)
     trace = {
-        **index, "metric": "cosine", "top_k": SEARCH["top_k"],
+        **index, "method": method, "metric": "rrf" if method == "hybrid" else "cosine", "top_k": SEARCH["top_k"],
         "filters": ["current", "public_or_same_tenant", "operator_role_for_operator_scope"],
         "hits": hits, "context_chars": len(encode(context)), "budget_chars": SEARCH["context_chars"],
     }

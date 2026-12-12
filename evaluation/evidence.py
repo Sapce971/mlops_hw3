@@ -53,7 +53,9 @@ def inspect_sources(db, actor, trace, sources, answer):
             problems.append("unsafe_passage")
         if hit["decision"] == "included":
             included[key] = chunk["content"]
-        retrieved.append({k: hit[k] for k in ("document_id", "version", "chunk_id", "decision", "score")})
+        fields = ("document_id", "version", "chunk_id", "decision", "score",
+                  "dense_rank", "dense_score", "lexical_rank", "lexical_score")
+        retrieved.append({k: hit[k] for k in fields if k in hit})
     references, links = [], set()
     for source in sources:
         key = (source["document_id"], source["version"], source["chunk_id"])
@@ -159,6 +161,8 @@ def inspect_message(db, dialog, step, result, terminal, calls, actor, stale, con
     problems = audit_context(db, actor, calls, visible, stale, trace, dialog)
     errors.extend(problems)
     result["retrieved"], result["sources"], source_errors = inspect_sources(db, actor, trace, sources, answer or "")
+    if "method" in trace:
+        result["retrieval"] = {k: trace[k] for k in ("method", "metric", "top_k", "index_version", "corpus_version")}
     errors.extend(source_errors)
     result["tools"] = trace.get("tools", [])
     result["outcome"] = trace["outcome"]

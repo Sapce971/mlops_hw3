@@ -7,6 +7,12 @@ batch_size = 16
 top_k = 3
 context_chars = 1500
 query_chars = 1000
+text_config = "russian"
+rrf_constant = 60
+
+[variants]
+baseline = "dense"
+candidate = "hybrid"
 
 [answer]
 max_tokens = 1024

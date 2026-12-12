@@ -1,6 +1,7 @@
 """Build a versioned pgvector index from the current source documents."""
 
 import json
+import os
 import tomllib
 from hashlib import sha256
 from pathlib import Path
@@ -9,7 +10,21 @@ import psycopg
 
 from .model_api import Endpoint, ModelAPI, ModelResponseError
 
-SETTINGS = tomllib.loads(Path(__file__).with_name("rag.toml").read_text(encoding="utf-8"))
+_COMMON = tomllib.loads(Path(__file__).with_name("rag.toml").read_text(encoding="utf-8"))
+VARIANTS = _COMMON.pop("variants")
+PROFILE = os.getenv("NIMBUSDESK_CONFIG", "baseline")
+
+
+def settings_for(profile: str) -> dict:
+    if profile not in VARIANTS or VARIANTS[profile] not in {"dense", "hybrid"}:
+        raise ValueError("Unknown retrieval profile or method")
+    search = dict(_COMMON["search"], method=VARIANTS[profile])
+    if search["top_k"] <= 0 or search["rrf_constant"] <= 0:
+        raise ValueError("Expected positive ranking parameters")
+    return {**_COMMON, "search": search}
+
+
+SETTINGS = settings_for(PROFILE)
 INDEX = SETTINGS["index"]
 
 

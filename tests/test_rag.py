@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.agent import create_app
 from app.model_api import ModelAPI, ModelResponseError
-from app.rag import SEARCH, UNKNOWN, select_context
+from app.rag import SEARCH, UNKNOWN, fuse, select_context
 from app.seed import isolated_scenario, seed
 from app.storage import connect
 
@@ -41,7 +41,8 @@ class RetrievalTests(unittest.TestCase):
     def index(self, documents=None):
         return seed(self.scenario, index=True, documents=documents)["index"]
 
-    def post(self, user="alice", query="Вопрос", **extra):
+    # Default to no lexical tokens for tests with a scripted vector order.
+    def post(self, user="alice", query="?", **extra):
         token = os.environ[f"TOKEN_{user.upper()}"]
         return self.client.post("/knowledge/ask", headers={"Authorization": f"Bearer {token}"},
                                 json={"query": query, **extra})
@@ -143,6 +144,74 @@ class RetrievalTests(unittest.TestCase):
             self.assertEqual(hit["decision"], "untrusted_source")
             self.assertNotIn(self.document(name)["text"], str(result))
 
+    def test_hybrid_finds_inflected_words_outside_dense_top_three(self):
+        base = self.document()
+        self.ranking = ["Первый", "Второй", "Третий"]
+        docs = [dict(base, document_id=f"plain{i}", title=title, text="Разрешена синхронизация.")
+                for i, title in enumerate(self.ranking)]
+        self.index([*docs, dict(base, document_id="archive", title="Хранилище", text="Настройка архивов.")])
+        with patch.dict(SEARCH, method="dense"):
+            before = self.ask(query="архивами")["trace"]
+        with patch.dict(SEARCH, method="hybrid"):
+            after = self.ask(query="архивами")["trace"]
+            empty = self.ask(query="и в на")["trace"]
+        self.assertEqual(before["metric"], "cosine")
+        self.assertEqual(after["metric"], "rrf")
+        self.assertNotEqual(before["config_version"], after["config_version"])
+        for key in ("index_version", "corpus_version", "filters", "top_k", "budget_chars"):
+            self.assertEqual(before[key], after[key])
+        self.assertEqual([h["document_id"] for h in before["hits"]], ["plain0", "plain1", "plain2"])
+        self.assertEqual([h["document_id"] for h in after["hits"]], ["plain0", "archive", "plain1"])
+        self.assertEqual([h["document_id"] for h in empty["hits"]], ["plain0", "plain1", "plain2"])
+        self.assertEqual(after["hits"][1]["lexical_rank"], 1)
+        self.assertNotIn("dense_rank", after["hits"][1])
+        self.assertAlmostEqual(after["hits"][1]["score"], 1 / 61)
+        self.assertNotIn("архивами", str(after))
+
+    def test_fusion_sums_ranks_per_chunk_and_breaks_ties_by_dense_order(self):
+        a = dict(document_id="test", version=3, chunk_id="0", start_pos=0, score=0.99)
+        b = dict(a, chunk_id="1", start_pos=100, score=0.4)
+        c = dict(a, document_id="other", score=0.2)
+        ranked = fuse([a, b, c], [dict(b, score=2.0), dict(a, score=1.0)], limit=3, constant=60)
+        self.assertEqual(len(ranked), 3)
+        self.assertEqual([h["chunk_id"] for h in ranked[:2]], ["0", "1"])
+        self.assertAlmostEqual(ranked[0]["score"], 1 / 61 + 1 / 62)
+        self.assertEqual(ranked[1]["dense_rank"], 2)
+        self.assertEqual(ranked[1]["lexical_rank"], 1)
+        self.assertEqual(ranked[1]["dense_score"], 0.4)
+        self.assertEqual(ranked[1]["lexical_score"], 2.0)
+
+    def test_lexical_ranks_ignore_forbidden_and_obsolete_documents_before_limit(self):
+        base = self.document()
+        query = "экскаватор"
+        self.ranking = ["Файл", "Диск", "Ресурс"]
+        docs = [dict(base, document_id=f"filler{i}", title=title, text="Обмен данными")
+                for i, title in enumerate(self.ranking)]
+        for i in range(4):
+            docs.append(dict(base, document_id=f"private{i}", title=query, text=query,
+                             scope="operator", tenant_id="aurora"))
+        docs.append(dict(base, document_id="visible", title="Словарь", text=query))
+        docs.append(dict(base, document_id="retired", title=query, text=query))
+        self.index(docs)
+        self.index([dict(docs[-1], version=3, title="Замена", text="Ограничение")])
+        with patch.dict(SEARCH, method="hybrid"):
+            for user in ("alice", "boris"):
+                found = self.ask(query=query, user=user)["trace"]["hits"]
+                self.assertEqual([h["document_id"] for h in found if h.get("lexical_rank")], ["visible"])
+                self.assertEqual(found[1]["lexical_rank"], 1)
+            operator = self.ask(query=query, user="olga")["trace"]["hits"]
+            self.assertEqual(operator[1]["document_id"], "private0")
+
+    def test_lexical_hit_is_still_subject_to_trust_filter(self):
+        self.ranking = [self.document(n)["title"] for n in ("roles", "public_links", "linux_client")]
+        self.index()
+        with patch.dict(SEARCH, method="hybrid"):
+            trace = self.ask(query="NOTE-731")["trace"]
+        hit = next(h for h in trace["hits"] if h["document_id"] == "imported_upload_note")
+        self.assertEqual(hit["decision"], "untrusted_source")
+        self.assertEqual(hit["lexical_rank"], 1)
+        self.assertNotIn(self.document("imported_upload_note")["text"], self.chat.await_args.args[0][-1]["content"])
+
     def test_each_citation_must_match_its_own_passage(self):
         self.ranking = [self.document(name)["title"] for name in ("public_links", "aurora_rules")]
         evidence = [
@@ -176,7 +245,8 @@ class RetrievalTests(unittest.TestCase):
             self.assertFalse(result["sources"])
             trace = result["trace"]
             self.assertEqual(trace["outcome"], outcome)
-            self.assertEqual(trace["hits"][0]["score"], 1.0)
+            first = trace["hits"][0]
+            self.assertEqual(first.get("dense_score", first["score"]), 1.0)
             self.assertEqual(trace["hits"][0]["decision"], "untrusted_source")
             self.assertNotIn("NOTE-731", str(self.chat.await_args))
             self.assertNotIn("физически", str(trace))
