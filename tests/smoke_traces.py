@@ -18,7 +18,8 @@ from evaluation.workers import worker
 from test_agent import auth
 from test_streaming import frames
 
-PROJECT = "nimbusdesk-step09"
+EXPORT = os.getenv("EXPORT_DEMO_TRACES") == "1"
+PROJECT = "nimbusdesk-demo" if EXPORT else "nimbusdesk-step09"
 
 
 def print_summary(label, row):
@@ -34,12 +35,16 @@ def print_summary(label, row):
 
 class LiveTraces(unittest.TestCase):
     def test_traces(self):
+        if EXPORT:
+            from evaluation.release import release_inputs
+
+            _, meta = release_inputs()
         self.enterContext(patch.dict(os.environ, TRACE_TEST_PROJECT=PROJECT))
         scenario = self.enterContext(isolated_scenario())
         seed(scenario, index=True)
         domain = self.enterContext(worker(scenario, "domain"))
         live = self.enterContext(worker(scenario, domain_url=str(domain.base_url)))
-        records = {}
+        records, examples = {}, {}
 
         def run(client, label, query, status=200):
             dialog = client.post("/dialogs").raise_for_status().json()["dialog_id"]
@@ -59,7 +64,16 @@ class LiveTraces(unittest.TestCase):
                     break
                 sleep(0.1)
             row = metrics.raise_for_status().json()["details"]
-            records[trace_id.replace("-", "")] = row
+            trace = trace_id.replace("-", "")
+            records[trace] = row
+            if EXPORT:
+                # Only these fixed synthetic inputs and the sanitized diagnostic record.
+                examples[trace] = {"case": label, "input": query, "trace_id": trace,
+                                   "project": PROJECT, "live": client is live, "metrics": row}
+                if client is live:
+                    text = "".join(data["text"] for _, kind, data in events if kind == "delta")
+                    examples[trace]["answer"] = text
+                    print(query, text, flush=True)
             print_summary(label, row)
             return row
 
@@ -120,3 +134,16 @@ class LiveTraces(unittest.TestCase):
         for trace, row in records.items():
             self.assertCountEqual(received[trace], [row["operation"], *(s["name"] for s in row["spans"])])
         print("Phoenix verified", len(received), "traces,", sum(map(len, received.values())), "spans")
+        if EXPORT:
+            from evaluation.quality import folder
+            from evaluation.release import new_directory, write_json
+
+            root = folder("step14")
+            root.mkdir(exist_ok=True)
+            target = new_directory(root, "traces")
+            for trace, example in examples.items():
+                if example["live"]:
+                    self.assertEqual(example["metrics"]["context"]["config"], meta["config_version"])
+                example["phoenix_span_count"] = len(received[trace])
+                write_json(target / (example["case"] + ".json"), example)
+                print(example["case"], trace, flush=True)

@@ -1,0 +1,93 @@
+{
+  "case": "stopped",
+  "input": "Привет",
+  "trace_id": "0b8b366b4b73428ea05b864d69102031",
+  "project": "nimbusdesk-demo",
+  "live": false,
+  "metrics": {
+    "spans": [
+      {
+        "kind": "CHAIN",
+        "name": "request.begin",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 21.731,
+        "duration_ms": 11.829
+      },
+      {
+        "kind": "CHAIN",
+        "name": "history",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 33.614,
+        "duration_ms": 1.803
+      },
+      {
+        "kind": "RETRIEVER",
+        "name": "memory",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 35.435,
+        "duration_ms": 1.635
+      },
+      {
+        "kind": "CHAIN",
+        "name": "persist.failure",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 40.166,
+        "duration_ms": 4.501
+      },
+      {
+        "kind": "CHAIN",
+        "name": "response",
+        "bytes": 59,
+        "parent": null,
+        "status": "ok",
+        "send_ms": 0.019,
+        "start_ms": 45.649,
+        "duration_ms": 0.257
+      }
+    ],
+    "state": "limited",
+    "reason": "output_tokens",
+    "context": {
+      "plans": [],
+      "sizes": [],
+      "config": "0df9c89e1a8d6bde",
+      "limits": {
+        "retries": 2,
+        "parallel": 8,
+        "llm_calls": 5,
+        "input_bytes": 100000,
+        "output_tokens": 1,
+        "embedding_calls": 4,
+        "deadline_seconds": 180,
+        "retry_delay_seconds": 0.15
+      },
+      "memory": [],
+      "topics": [
+        "greeting"
+      ],
+      "history": [],
+      "has_pending": false
+    },
+    "outcome": "limit_reached",
+    "retries": 0,
+    "cost_usd": 0,
+    "other_ms": 45.917,
+    "llm_calls": 0,
+    "operation": "agent.messages",
+    "duration_ms": 45.917,
+    "http_status": 422,
+    "input_bytes": 0,
+    "first_text_ms": null,
+    "usage_complete": true,
+    "embedding_calls": 0,
+    "llm_input_tokens": 0,
+    "llm_output_tokens": 0,
+    "model_provider_ms": 0,
+    "reserved_output_tokens": 0
+  },
+  "phoenix_span_count": 6
+}

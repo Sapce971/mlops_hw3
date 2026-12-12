@@ -33,6 +33,14 @@ release-check: test
 verify-release: build
 	$(EVAL_RUN) -v ./results:/srv/results:ro agent python -m evaluation.verify_release --run "$(RUN)"
 
+.PHONY: demo
+demo: verify-release
+	docker compose up -d --wait db phoenix
+	$(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results -v ./tests:/srv/tests:ro \
+		-e PYTHONPATH=/srv/tests -e EXPORT_DEMO_TRACES=1 agent python -m unittest -v \
+		smoke_traces.LiveTraces.test_traces smoke_rag.LiveRetrieval.test_corpus_update
+	$(QUALITY_RUN) evaluation.rollout --run step14
+
 init:
 	python3 tools/init_env.py
 

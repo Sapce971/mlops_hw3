@@ -1,0 +1,262 @@
+{
+  "case": "multi",
+  "input": "Разрешён ли файл 1200 МиБ по нашему текущему тарифу?",
+  "trace_id": "64a574ed72624f9ca3ceecb14c71c9a2",
+  "project": "nimbusdesk-demo",
+  "live": true,
+  "metrics": {
+    "spans": [
+      {
+        "kind": "CHAIN",
+        "name": "request.begin",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 55.873,
+        "duration_ms": 16.558
+      },
+      {
+        "kind": "CHAIN",
+        "name": "response",
+        "bytes": 8897,
+        "parent": null,
+        "status": "ok",
+        "send_ms": 14.563,
+        "start_ms": 72.665,
+        "duration_ms": 30955.197
+      },
+      {
+        "kind": "CHAIN",
+        "name": "history",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 72.707,
+        "duration_ms": 1.785
+      },
+      {
+        "kind": "RETRIEVER",
+        "name": "memory",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 74.506,
+        "duration_ms": 1.407
+      },
+      {
+        "kind": "LLM",
+        "name": "llm.plan",
+        "model": "qwen3:8b",
+        "parent": null,
+        "status": "ok",
+        "stream": false,
+        "attempt": 1,
+        "start_ms": 77.445,
+        "max_tokens": 1536,
+        "cost_reason": "local_model",
+        "duration_ms": 18333.097,
+        "input_bytes": 5170,
+        "provider_ms": 18332.714,
+        "temperature": 0,
+        "input_tokens": 1020,
+        "usage_source": "provider",
+        "output_tokens": 723,
+        "prompt_version": "4eeb3be9f81f5f57",
+        "response_format": null,
+        "first_fragment_ms": null
+      },
+      {
+        "kind": "TOOL",
+        "name": "tool.get_account",
+        "plan": "Team",
+        "step": 1,
+        "parent": null,
+        "status": "ok",
+        "start_ms": 18419.07,
+        "duration_ms": 76.048
+      },
+      {
+        "kind": "CHAIN",
+        "name": "domain.http",
+        "method": "GET",
+        "parent": 5,
+        "status": "ok",
+        "attempt": 1,
+        "start_ms": 18419.094,
+        "duration_ms": 75.591,
+        "http_status": 200
+      },
+      {
+        "kind": "TOOL",
+        "name": "tool.search_knowledge",
+        "step": 1,
+        "parent": null,
+        "status": "ok",
+        "start_ms": 18495.595,
+        "duration_ms": 85.305
+      },
+      {
+        "kind": "EMBEDDING",
+        "name": "embedding",
+        "model": "qwen3-embedding:0.6b",
+        "parent": 7,
+        "status": "ok",
+        "stream": false,
+        "attempt": 1,
+        "start_ms": 18495.837,
+        "max_tokens": 0,
+        "cost_reason": "local_model",
+        "duration_ms": 49.107,
+        "input_bytes": 140,
+        "provider_ms": 48.956,
+        "temperature": null,
+        "input_tokens": 25,
+        "usage_source": "provider",
+        "output_tokens": 0,
+        "prompt_version": "none",
+        "response_format": null,
+        "first_fragment_ms": null
+      },
+      {
+        "kind": "RETRIEVER",
+        "name": "knowledge.search",
+        "top_k": 3,
+        "method": "dense",
+        "parent": 7,
+        "status": "ok",
+        "included": 3,
+        "start_ms": 18544.967,
+        "duration_ms": 35.621
+      },
+      {
+        "kind": "LLM",
+        "name": "llm.answer",
+        "model": "qwen3:8b",
+        "parent": null,
+        "status": "ok",
+        "stream": true,
+        "attempt": 1,
+        "start_ms": 18587.662,
+        "max_tokens": 1024,
+        "cost_reason": "local_model",
+        "duration_ms": 12414.876,
+        "input_bytes": 5812,
+        "provider_ms": 12351.14,
+        "temperature": 0,
+        "input_tokens": 977,
+        "usage_source": "provider",
+        "output_tokens": 390,
+        "prompt_version": "f36a85b8d70f0db5",
+        "response_format": "json_schema",
+        "first_fragment_ms": 8213.239
+      },
+      {
+        "kind": "CHAIN",
+        "name": "persist",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 31004.213,
+        "duration_ms": 20.825
+      }
+    ],
+    "state": "completed",
+    "reason": null,
+    "context": {
+      "index": {
+        "index_version": "dense-v1-03e099701b68dc6f",
+        "corpus_version": "41d1c229109aee33"
+      },
+      "plans": [],
+      "sizes": [
+        {
+          "unit": "миб",
+          "value": 1200
+        }
+      ],
+      "config": "b0b84ee813de207a",
+      "limits": {
+        "retries": 2,
+        "parallel": 8,
+        "llm_calls": 5,
+        "input_bytes": 100000,
+        "output_tokens": 7168,
+        "embedding_calls": 4,
+        "deadline_seconds": 180,
+        "retry_delay_seconds": 0.15
+      },
+      "memory": [],
+      "topics": [
+        "upload",
+        "quota",
+        "account"
+      ],
+      "history": [],
+      "passages": [
+        {
+          "scope": "public",
+          "score": 0.5923016603219723,
+          "source": 1,
+          "end_pos": 300,
+          "version": 2,
+          "chunk_id": "0",
+          "decision": "included",
+          "start_pos": 0,
+          "document_id": "upload_limits",
+          "source_kind": "manual"
+        },
+        {
+          "scope": "public",
+          "score": 0.5550783276558553,
+          "source": 2,
+          "end_pos": 276,
+          "version": 1,
+          "chunk_id": "0",
+          "decision": "included",
+          "start_pos": 0,
+          "document_id": "plan_changes",
+          "source_kind": "manual"
+        },
+        {
+          "scope": "public",
+          "score": 0.5134954694230395,
+          "source": 3,
+          "end_pos": 248,
+          "version": 2,
+          "chunk_id": "0",
+          "decision": "included",
+          "start_pos": 0,
+          "document_id": "api_limits",
+          "source_kind": "manual"
+        }
+      ],
+      "citations": [
+        {
+          "version": 2,
+          "chunk_id": "0",
+          "document_id": "upload_limits"
+        }
+      ],
+      "has_pending": false,
+      "search_topics": [
+        "upload",
+        "quota",
+        "account"
+      ]
+    },
+    "outcome": "answered",
+    "retries": 0,
+    "cost_usd": null,
+    "other_ms": 295.078,
+    "llm_calls": 2,
+    "operation": "agent.messages.stream",
+    "duration_ms": 31027.888,
+    "http_status": 200,
+    "input_bytes": 11122,
+    "first_text_ms": 28623.484,
+    "usage_complete": true,
+    "embedding_calls": 1,
+    "llm_input_tokens": 1997,
+    "llm_output_tokens": 1113,
+    "model_provider_ms": 30732.81,
+    "reserved_output_tokens": 2560
+  },
+  "answer": "Нет, файл 1200 МиБ не разрешён по тарифу Team. Максимальный размер для Team — 1024 МиБ (1 ГиБ). Размер файла и суммарная квота хранилища проверяются отдельно. Файл сверх лимита нельзя загрузить повторными попытками; [upload_limits@v2]",
+  "phoenix_span_count": 13
+}
