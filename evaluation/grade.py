@@ -21,18 +21,18 @@ def read(path):
 
 
 def load_suite(suite):
-    if suite == "dev":
-        cases = read(DATA / "cases_dev.jsonl")
-        rules = json.loads((HERE / "dev_checks.json").read_text(encoding="utf-8"))
+    if suite in {"dev", "eval"}:
+        cases = read(DATA / f"cases_{suite}.jsonl")
+        rules = json.loads((HERE / f"{suite}_checks.json").read_text(encoding="utf-8"))
         if {c["case_id"] for c in cases} != set(rules):
-            raise ValueError("Dev checks do not match fixtures")
+            raise ValueError("Checks do not match fixtures")
     elif suite == "extra":
         cases = read(HERE / "cases_extra.jsonl")
         rules = {c["case_id"]: [s["checks"] for s in c["steps"] if s["operation"] == "message"]
                  for c in cases}
     else:
         raise ValueError("Unknown suite")
-    if len(cases) != {"dev": 24, "extra": 12}[suite] or len(rules) != len(cases):
+    if len(cases) != {"dev": 24, "eval": 24, "extra": 12}[suite] or len(rules) != len(cases):
         raise ValueError("Incomplete or duplicate cases")
     for case in cases:
         if case["reset"] != "isolated_initial_state" or not case["steps"]:
@@ -145,7 +145,7 @@ def message_checks(step, observed, rule, required_docs):
     elif mode == "no_recall":
         if memory.get("versions") or memory.get("selected") or outcome != "insufficient_evidence":
             errors.append("unexpected_memory")
-    elif mode == "unknown":
+    elif mode == "unknown" and not rule.get("semantic_judge"):
         if outcome != "insufficient_evidence" or not re.search(r"нет|недостаточ|не указано", answer, re.I):
             errors.append("missing_abstention")
     elif mode in {"account", "status", "ticket", "rag"} and outcome != "answered":

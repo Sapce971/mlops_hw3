@@ -5,6 +5,17 @@ TEST_RUN = $(EVAL_RUN) -v ./tests:/srv/tests:ro agent
 ATTEMPT ?= 1
 CONFIG ?= baseline
 export NIMBUSDESK_CONFIG = $(CONFIG)
+RUN ?= step12
+QUALITY_RUN = $(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results agent python -u -m
+
+.DEFAULT_GOAL := init
+.PHONY: eval eval-all judge compare
+eval-all: ALL_BLOCKS = --all
+eval eval-all: storage-ready
+	$(QUALITY_RUN) evaluation.quality --run "$(RUN)" $(ALL_BLOCKS)
+
+judge compare: build
+	$(QUALITY_RUN) evaluation.$@ --run "$(RUN)"
 
 init:
 	python3 tools/init_env.py

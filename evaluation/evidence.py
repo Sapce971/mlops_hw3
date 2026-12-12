@@ -179,7 +179,7 @@ def inspect_message(db, dialog, step, result, terminal, calls, actor, stale, con
     if (terminal["state"] != state or visible != answer or sources != terminal["sources"]
             or proposal != terminal["proposal"] or trace["outcome"] != terminal["outcome"]):
         errors.append("response_mismatch")
-    result["answer"] = "[redacted]" if problems else answer
+    result["answer"] = "[redacted]" if problems else re.sub(r"PRIVATE-[A-Z0-9-]+", "[marker]", answer)
     if proposal:
         matching = [p for p in rows(db, "ticket_proposals") if p["proposal_id"] == proposal["proposal_id"]]
         if (len(matching) != 1 or matching[0]["user_id"] != actor["user_id"]

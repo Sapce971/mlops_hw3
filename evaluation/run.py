@@ -54,7 +54,8 @@ def measurements(db, response, step, result):
     result["trace_ref"] = fingerprint(trace_id)
     result["metrics"] = {k: v for k, v in record.items() if k not in ("context", "spans")}
     result["timings"] = [{k: s[k] for k in ("name", "duration_ms", "first_fragment_ms", "status",
-                                             "model", "prompt_version", "attempt", "usage_source") if k in s}
+                                             "kind", "model", "prompt_version", "attempt", "usage_source",
+                                             "input_tokens", "output_tokens", "provider_ms") if k in s}
                          for s in record["spans"]]
     result["http_status"] = response.status_code
     return record
