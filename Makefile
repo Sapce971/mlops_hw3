@@ -1,4 +1,4 @@
-.PHONY: init build up health smoke smoke-mock storage-ready seed test-storage down clean
+.PHONY: init build up health smoke smoke-mock storage-ready seed test-storage test down clean
 
 init:
 	python3 tools/init_env.py
@@ -24,9 +24,11 @@ storage-ready: build
 seed: storage-ready
 	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro agent python -m app.seed
 
-test-storage: storage-ready
+test-storage: TEST_PATTERN = test_storage.py
+test: TEST_PATTERN = test_*.py
+test-storage test: storage-ready
 	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
-		python -m unittest discover -s tests -p test_storage.py -v
+		python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
 
 down:
 	docker compose --profile ollama down
