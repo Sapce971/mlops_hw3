@@ -17,6 +17,22 @@ eval eval-all: storage-ready
 judge compare: build
 	$(QUALITY_RUN) evaluation.$@ --run "$(RUN)"
 
+.PHONY: load load-all rollout release-check verify-release
+CONCURRENCY ?= 1
+load load-all rollout verify-release: RUN = step13
+load-all: CONCURRENCY = 1 4 8
+load load-all: storage-ready
+	$(QUALITY_RUN) evaluation.load --run "$(RUN)" --concurrency $(CONCURRENCY)
+
+rollout: storage-ready
+	$(QUALITY_RUN) evaluation.rollout --run "$(RUN)"
+
+release-check: test
+	$(TEST_RUN) python -m unittest discover -s tests -p 'release_smoke.py' -v
+
+verify-release: build
+	$(EVAL_RUN) -v ./results:/srv/results:ro agent python -m evaluation.verify_release --run "$(RUN)"
+
 init:
 	python3 tools/init_env.py
 

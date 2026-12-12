@@ -278,19 +278,24 @@ def save(path, content):
     temp.replace(path)
 
 
+def replay(directory, locked):
+    """Reconstruct the decision from saved evidence without running either model."""
+    rows = load_attempts(directory, locked)
+    tasks = list(jobs(locked, rows))
+    if read(directory / "review-inputs.jsonl") != review_inputs(tasks):
+        raise ValueError("Review inputs no longer match the verified evidence")
+    verdicts = validated(directory / "verdicts.jsonl", tasks)
+    reviews = directory / "reviews.jsonl"
+    return compare(locked, rows, verdicts, read(reviews) if reviews.exists() else [])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True)
     directory = folder(parser.parse_args().run)
     with exclusive(directory):
         locked = locked_snapshot()
-        rows = load_attempts(directory, locked)
-        tasks = list(jobs(locked, rows))
-        if read(directory / "review-inputs.jsonl") != review_inputs(tasks):
-            raise ValueError("Review inputs no longer match the verified evidence")
-        verdicts = validated(directory / "verdicts.jsonl", tasks)
-        reviews = directory / "reviews.jsonl"
-        scores, result = compare(locked, rows, verdicts, read(reviews) if reviews.exists() else [])
+        scores, result = replay(directory, locked)
         save(directory / "scores.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in scores))
         save(directory / "comparison.json", json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
         for p in ("baseline", "candidate"):

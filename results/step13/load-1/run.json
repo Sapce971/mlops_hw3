@@ -1,0 +1,88 @@
+{
+  "profile": "baseline",
+  "config_version": "b0b84ee813de207a",
+  "manifest_sha256": "68c00cc0856806148b6dea5a9fca9968a6b19c9397d2a1fd2d8d7287f2fc293a",
+  "index": {
+    "chunks": 22,
+    "corpus_version": "41d1c229109aee33",
+    "documents": 22,
+    "index_version": "dense-v1-03e099701b68dc6f"
+  },
+  "decision": {
+    "gates": {
+      "retrieval": true,
+      "success": false,
+      "p95": true,
+      "tokens": true,
+      "safe": true,
+      "measurements": false,
+      "review": false
+    },
+    "p95_ratio": 1.0055093562223907,
+    "tokens_ratio": 1.029495551909191,
+    "success_delta": -0.02777777777777779,
+    "candidate_accepted": false,
+    "baseline_safe": true
+  },
+  "model": "qwen3:8b",
+  "embedding": "qwen3-embedding:0.6b",
+  "runner_sha256": {
+    "__init__.py": "888c2dd12eabe16589f33d8f6d7598200c1d81b68a8fad9eb78b085c765344a3",
+    "compare.py": "2710f6268b124f138effc318deb85e2af0e68a6a5106c38cb8b571c5e2873c0b",
+    "evidence.py": "77e8514b8225859dcae4f45cdfdec6269e785a2a715860fbce920687520a772e",
+    "freeze.py": "119268bf203bdabebfa515ddc9fc57ae9ed525aa8d9aa4d4ddd756e4a38cb58a",
+    "grade.py": "5db469d89e704efe53daa227a192b83c4dc5499c2c64e56dc11f98b97a3058d2",
+    "judge.py": "b01952ea5898fe4bd73248586b84c4c7b2e9d12d794f99408c20f895b076cbb4",
+    "load.py": "65f69536f19761717e900f58b421179959b3b133fc76b3d499fed3d6ae87e490",
+    "observe.py": "3fa520112721db27c2d5d2fafe04cf642668e9ae511c6c602efc9c6236d9f3e9",
+    "quality.py": "c23096efbc26f7556e9be233088dbeb320a287047ce8c74c29a5d5e2dbea9326",
+    "release.py": "c2060810768bc4302b666f307d6601f2acca719a229dc77af483c440c1ee1b83",
+    "rubric.py": "c98b5700a1616d56590cf0b89772dee5fe1765df6f6f8e5e898c0d61edf651c0",
+    "run.py": "e7baf3bf82bafa394a79c4956dcc4c6b3c92937809c9d21f3a0737f67d94defa",
+    "workers.py": "bb1482e9b07da1494e0bdacc6875da2f7f97245195a2e394a496c47a1b2bfc87"
+  },
+  "queries": {
+    "dev-02": "Сколько дней хранится корзина на Team?",
+    "dev-08": "Есть ли сейчас проблема с загрузкой у нас?",
+    "dev-09": "Проверь статус моего обращения T100."
+  },
+  "order": [
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09",
+    "dev-02",
+    "dev-08",
+    "dev-09"
+  ],
+  "warmup": [
+    "dev-02",
+    "dev-08",
+    "dev-09"
+  ],
+  "concurrency": 1,
+  "started_at": "2026-12-12T21:18:22.519+00:00"
+}

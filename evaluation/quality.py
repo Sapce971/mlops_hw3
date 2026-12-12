@@ -29,7 +29,7 @@ def locked_snapshot():
     return locked
 
 
-def check_models(locked):
+def check_models(locked, *, include_judge=True):
     for prefix in ("LLM", "EMBED"):
         endpoint = Endpoint.from_env(prefix)
         url = httpx.URL(endpoint.base_url)
@@ -38,7 +38,7 @@ def check_models(locked):
         tags = httpx.get(url.copy_with(path="/api/tags"), trust_env=False, timeout=10).raise_for_status()
         installed = {m["name"]: m["digest"] for m in tags.json()["models"]}
         names = [endpoint.model]
-        if prefix == "LLM":
+        if prefix == "LLM" and include_judge:
             names.append(locked["protocol"]["judge"]["model"])
         for name in names:
             if installed.get(name) != locked["protocol"]["ollama_sha256"][name]:

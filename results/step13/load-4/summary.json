@@ -1,0 +1,72 @@
+{
+  "concurrency": 4,
+  "peak": 4,
+  "requests": 30,
+  "successes": 30,
+  "errors": 0,
+  "success_rate": 1.0,
+  "error_rate": 0.0,
+  "elapsed_s": 283.18432900000005,
+  "requests_s": 0.10593806552056768,
+  "successes_s": 0.10593806552056768,
+  "duration_ms": {
+    "n": 30,
+    "p50": 30480.38,
+    "p95": 61230.271
+  },
+  "first_text_ms": {
+    "n": 30,
+    "p50": 30467.877,
+    "p95": 60796.675
+  },
+  "chars": {
+    "n": 30,
+    "p50": 87,
+    "p95": 100
+  },
+  "http_status": {
+    "200": 30
+  },
+  "server_outcomes": {
+    "answered": 30
+  },
+  "versions": {
+    "b0b84ee813de207a": 30
+  },
+  "server_duration_ms": {
+    "n": 30,
+    "p50": 30473.632,
+    "p95": 61219.204
+  },
+  "server_first_text_ms": {
+    "n": 30,
+    "p50": 30461.178,
+    "p95": 60784.681
+  },
+  "server_metrics": {
+    "requests": 30,
+    "completed_rate": 1.0,
+    "failed_rate": 0.0,
+    "limited_rate": 0.0,
+    "cancelled_rate": 0.0,
+    "retried_rate": 0.0,
+    "replayed_rate": 0.0,
+    "usage_complete": true,
+    "totals": {
+      "llm_calls": 40,
+      "llm_input_tokens": 38210,
+      "llm_output_tokens": 11320,
+      "retries": 0
+    },
+    "per_request": {
+      "llm_calls": 1.3333333333333333,
+      "llm_input_tokens": 1273.6666666666667,
+      "llm_output_tokens": 377.3333333333333,
+      "retries": 0.0
+    },
+    "usd_per_request": null,
+    "usd_per_successful_scenario": null
+  },
+  "warmup_successes": 3,
+  "finished_at": "2026-12-12T21:28:47.397+00:00"
+}
