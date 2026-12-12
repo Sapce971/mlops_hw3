@@ -1,21 +1,32 @@
-.PHONY: init up health smoke smoke-mock down clean
+.PHONY: init build up health smoke smoke-mock storage-ready seed test-storage down clean
 
 init:
 	python3 tools/init_env.py
 
-up: init
+build: init
 	docker compose build agent
+
+up: build
 	docker compose up -d --no-build --wait --wait-timeout 150
 
 health:
 	docker compose run --rm --no-deps -T agent python -m app.health
 
-smoke-mock: init
-	docker compose build agent
+smoke-mock: build
 	docker compose run --rm --no-deps -T -v ./tests:/srv/tests:ro agent python -m unittest discover -s tests -p test_model_api.py -v
 
 smoke: smoke-mock
 	docker compose run --rm --no-deps -T agent python -m app.smoke
+
+storage-ready: build
+	docker compose up -d --wait db
+
+seed: storage-ready
+	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro agent python -m app.seed
+
+test-storage: storage-ready
+	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
+		python -m unittest discover -s tests -p test_storage.py -v
 
 down:
 	docker compose --profile ollama down
