@@ -1,4 +1,7 @@
-.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces metrics storage-ready seed reindex test-storage test dev down clean
+.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces smoke-agent metrics storage-ready seed reindex test-storage test dev dev-extra down clean
+
+TEST_RUN = docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro -v ./evaluation:/srv/evaluation:ro agent
+ATTEMPT ?= 1
 
 init:
 	python3 tools/init_env.py
@@ -32,18 +35,26 @@ metrics:
 
 smoke-traces: storage-ready
 	docker compose up -d --wait phoenix
-	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
-		python -m unittest discover -s tests -p 'smoke_traces.py' -v
+	$(TEST_RUN) python -m unittest discover -s tests -p 'smoke_traces.py' -v
 
 test-storage: TEST_PATTERN = test_storage.py
 test: TEST_PATTERN = test_*.py
 smoke-rag: TEST_PATTERN = smoke_rag.py
 smoke-memory: TEST_PATTERN = smoke_memory.py
 smoke-stream: TEST_PATTERN = smoke_stream.py
-dev: TEST_PATTERN = dev_agent.py
-test-storage test smoke-rag smoke-memory smoke-stream dev: storage-ready
-	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
-		python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
+smoke-agent: TEST_PATTERN = dev_agent.py
+test-storage test smoke-rag smoke-memory smoke-stream smoke-agent: storage-ready
+	$(TEST_RUN) python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
+
+dev: SUITE = dev
+dev-extra: SUITE = extra
+dev dev-extra: storage-ready
+	@set -e; mkdir -p results; \
+		path=$$(mktemp results/$(SUITE)-XXXXXXXX); \
+		echo "Attempt file: $$path.jsonl"; \
+		mv "$$path" "$$path.jsonl"; \
+		$(TEST_RUN) python -u -m evaluation.run $(SUITE) --attempt $(ATTEMPT) > "$$path.jsonl"; \
+		python3 -m evaluation.grade $(SUITE) "$$path.jsonl"
 
 down:
 	docker compose --profile ollama down

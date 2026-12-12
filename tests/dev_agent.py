@@ -4,7 +4,7 @@ import unittest
 
 from app.seed import isolated_scenario, seed
 from app.storage import connect
-from smoke_memory import worker
+from evaluation.workers import worker
 
 
 class LiveAgent(unittest.TestCase):

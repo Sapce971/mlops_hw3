@@ -5,7 +5,7 @@ import unittest
 from time import monotonic, sleep
 
 from app.seed import isolated_scenario, seed
-from smoke_memory import worker
+from evaluation.workers import worker
 
 
 class LiveStream(unittest.TestCase):

@@ -14,7 +14,7 @@ from app.agent import create_app, embeddings
 from app.metrics import summarize
 from app.model_api import Endpoint, ModelAPI
 from app.seed import isolated_scenario, seed
-from smoke_memory import worker
+from evaluation.workers import worker
 from test_agent import auth
 from test_streaming import frames
 
