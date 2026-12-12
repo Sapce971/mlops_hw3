@@ -26,6 +26,24 @@ def tool_message(arguments):
 
 
 class ModelContract(unittest.IsolatedAsyncioTestCase):
+    async def test_rag_json_mode_without_tools_and_malformed_responses(self):
+        def respond(request):
+            body = json.loads(request.content)
+            if request.url.path.endswith("/embeddings"):
+                return httpx.Response(200, json={"data": [{"index": 0, "embedding": ["invalid"]}]})
+            self.assertNotIn("tools", body)
+            self.assertEqual(body["response_format"], {"type": "json_object"})
+            self.assertEqual(body["temperature"], 0)
+            return httpx.Response(200, json={"choices": []})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            api = ModelAPI(client, Endpoint("https://example.invalid/v1", "mock-model"))
+            with self.assertRaises(ModelResponseError):
+                await api.chat([{"role": "user", "content": "Вопрос"}], max_tokens=128,
+                               response_format={"type": "json_object"}, temperature=0)
+            with self.assertRaises(ModelResponseError):
+                await api.embed(["Вопрос"])
+
     async def test_independent_providers_and_tool_round_trip(self):
         settings = {
             "LLM_BASE_URL": "https://chat.example.invalid/openai/v1/",

@@ -1,7 +1,5 @@
 """NimbusDesk account, incident and ticket API."""
 
-import os
-import secrets
 from dataclasses import dataclass
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,14 +7,13 @@ from uuid import UUID
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Path, Request, Response
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .auth import TokenUser
 from .storage import connect
 
 router = APIRouter()
-bearer = HTTPBearer(auto_error=False)
 
 
 class Account(BaseModel):
@@ -73,21 +70,7 @@ class Session:
     account: Account
 
 
-def authenticate(
-    request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-):
-    token = credentials.credentials.encode() if credentials else b""
-    users = [
-        name.removeprefix("TOKEN_").lower()
-        for name, value in os.environ.items()
-        if name.startswith("TOKEN_") and value and secrets.compare_digest(value.encode(), token)
-    ]
-    if len(users) != 1:
-        raise HTTPException(401, "Invalid token", headers={"WWW-Authenticate": "Bearer"})
-    if request.query_params:
-        raise HTTPException(422, "Unexpected query parameters")
-
+def authenticate(request: Request, user_id: TokenUser):
     with connect(request.app.state.scenario) as db:
         db.row_factory = dict_row
         db.autocommit = True
@@ -95,7 +78,7 @@ def authenticate(
             SELECT i.user_id, i.role, a.*
             FROM identities i JOIN accounts a USING (tenant_id)
             WHERE i.user_id = %s
-        """, (users[0],)).fetchone()
+        """, (user_id,)).fetchone()
         if not row:
             raise HTTPException(401, "Invalid token", headers={"WWW-Authenticate": "Bearer"})
         yield Session(db, row["user_id"], row["role"], Account.model_validate(row))

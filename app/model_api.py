@@ -50,31 +50,51 @@ class ModelAPI:
             json={"model": self.endpoint.model, **params},
         )
         response.raise_for_status()
-        return response.json()
+        try:
+            payload = response.json()
+        except ValueError:
+            raise ModelResponseError("Invalid provider JSON") from None
+        if not isinstance(payload, dict):
+            raise ModelResponseError("Expected a provider response object")
+        return payload
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
         result = await self._post("embeddings", input=texts)
-        items = sorted(result["data"], key=lambda item: item["index"])
+        try:
+            items = sorted(result["data"], key=lambda item: item["index"])
+            vectors = [item["embedding"] for item in items]
+        except (KeyError, TypeError):
+            raise ModelResponseError("Invalid embedding response") from None
         if [item["index"] for item in items] != list(range(len(texts))):
             raise ModelResponseError("Missing or duplicated embedding index")
-        vectors = [item["embedding"] for item in items]
         for vector in vectors:
-            if not vector or len(vector) != len(vectors[0]):
+            if not isinstance(vector, list) or not vector or len(vector) != len(vectors[0]):
                 raise ModelResponseError("Inconsistent embedding dimensions")
-            if not all(math.isfinite(value) for value in vector) or not any(vector):
+            if not any(vector) or not all(type(v) in (int, float) and math.isfinite(v) for v in vector):
                 raise ModelResponseError("Invalid or zero embedding")
         return vectors
 
-    async def chat(self, messages: list[dict], *, tools: list[dict], max_tokens: int) -> dict:
+    async def chat(
+        self, messages: list[dict], *, max_tokens: int, tools: list[dict] | None = None,
+        response_format: dict | None = None, temperature: float | None = None,
+    ) -> dict:
+        options = {"tools": tools, "response_format": response_format, "temperature": temperature}
         result = await self._post(
-            "chat/completions", messages=messages, tools=tools, max_tokens=max_tokens,
+            "chat/completions", messages=messages, max_tokens=max_tokens,
+            **{key: value for key, value in options.items() if value is not None},
         )
-        choice = result["choices"][0]
+        try:
+            choice = result["choices"][0]
+            message = choice["message"]
+        except (IndexError, KeyError, TypeError):
+            raise ModelResponseError("Invalid chat response") from None
+        if not isinstance(message, dict):
+            raise ModelResponseError("Invalid chat message")
         if choice.get("finish_reason") not in ("stop", "tool_calls"):
             raise ModelResponseError("Incomplete chat completion")
-        return choice["message"]
+        return message
 
     async def stream(self, messages: list[dict], *, max_tokens: int) -> AsyncIterator[ChatEvent]:
         """Stream visible answer text and usage separately from reasoning and role events."""

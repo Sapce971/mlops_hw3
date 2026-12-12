@@ -1,14 +1,19 @@
 """Load the supplied fixtures without resetting state created by the services."""
 
+import asyncio
 import json
+import os
 from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import httpx
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
+from .knowledge import index_current
+from .model_api import Endpoint, ModelAPI
 from .storage import connect, migrate, schema_name
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -64,17 +69,60 @@ def load_fixtures(conn: psycopg.Connection, state: dict, documents: list[dict]):
         """, documents)
 
 
-def seed(scenario: UUID | None = None) -> dict:
+def prepare_versions(conn: psycopg.Connection, documents: list[dict]) -> list[dict]:
+    """Retire superseded versions without reviving them on an older seed."""
+    stored = {}
+    current = {}
+    for (doc,) in conn.execute("SELECT to_jsonb(d) FROM documents d"):
+        stored[doc["document_id"], doc["version"]] = doc
+        if doc["status"] == "current":
+            current[doc["document_id"]] = doc["version"]
+
+    additions = []
+    seen = set()
+    for doc in documents:
+        name, revision = doc["document_id"], doc["version"]
+        key = (name, revision)
+        if key in seen:
+            raise ValueError("Duplicate document version")
+        seen.add(key)
+        previous = stored.get(key)
+        if previous and dict(previous, status=doc["status"]) != doc:
+            raise ValueError(f"Changed content or access requires a new version of {name}")
+        active = current.get(name)
+        retiring = doc["status"] == "obsolete" and active == revision
+        replacing = not previous and doc["status"] == "current" and active and revision > active
+        if retiring or replacing:
+            conn.execute("""
+                UPDATE documents SET status = 'obsolete' WHERE document_id = %s AND version = %s
+            """, (name, active))
+        if not previous:
+            additions.append(dict(doc, status="obsolete") if active and revision < active else doc)
+    return additions
+
+
+async def build_index(conn: psycopg.Connection) -> dict:
+    async with httpx.AsyncClient(timeout=float(os.environ["MODEL_TIMEOUT"])) as client:
+        return await index_current(conn, ModelAPI(client, Endpoint.from_env("EMBED")))
+
+
+def seed(scenario: UUID | None = None, *, index: bool = False, documents: list[dict] | None = None) -> dict:
+    """Offline fixtures for tests, or a single atomic import and index for make seed."""
     state = json.loads((DATA / "service_state.json").read_text(encoding="utf-8"))
-    with (DATA / "knowledge.jsonl").open(encoding="utf-8") as source:
-        documents = [json.loads(line) for line in source if line.strip()]
+    if documents is None:
+        with (DATA / "knowledge.jsonl").open(encoding="utf-8") as source:
+            documents = [json.loads(line) for line in source if line.strip()]
 
     with connect(scenario) as conn:
         installed = migrate(conn, scenario)
         before = counts(conn)
+        if index:
+            documents = prepare_versions(conn, documents)
         load_fixtures(conn, state, documents)
-        after = counts(conn)
-    return {"migrations": installed, "before": before, "after": after}
+        result = {"migrations": installed, "before": before, "after": counts(conn)}
+        if index:
+            result["index"] = asyncio.run(build_index(conn))
+    return result
 
 
 @contextmanager
@@ -91,4 +139,4 @@ def isolated_scenario():
 
 
 if __name__ == "__main__":
-    print(json.dumps(seed(), indent=2))
+    print(json.dumps(seed(index=True), indent=2))
