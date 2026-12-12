@@ -198,7 +198,11 @@ class StreamingTests(AgentFixture):
             self.assertNotIn(b"event: done", body)
 
         asyncio.run(exercise())
-        self.assertEqual(self.get("/requests")[0]["state"], "cancelled")
+        cancelled = self.get("/requests")[0]
+        self.assertEqual(cancelled["state"], "cancelled")
+        row = self.client.get("/traces/" + cancelled["trace_id"], headers=auth("alice")).json()["details"]
+        self.assertEqual(row["state"], "cancelled")
+        self.assertGreater(row["first_text_ms"], 0)
         self.assertEqual(self.get("/messages"), [])
         self.assertEqual(self.stream().status_code, 409)
         self.chat.side_effect = [{"content": "GREETING"}]

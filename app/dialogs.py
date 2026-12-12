@@ -1,6 +1,7 @@
 """One running request per dialog, durable history and validated personal context."""
 
 import asyncio
+from contextlib import aclosing
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -8,7 +9,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
-from . import actions, memory, rag, tools
+from . import actions, memory, rag, runtime, tools
 from .domain import Confirmation
 from .knowledge import SETTINGS, fingerprint
 from .memory import CONFIG
@@ -50,6 +51,12 @@ async def pending(db, dialog_id: UUID):
     return row["proposal"] if row else None
 
 
+async def save_trace(db, trace):
+    return await one(db, """
+        INSERT INTO retrieval_traces (trace_id, details) VALUES (%s, %s) RETURNING trace_id
+    """, (runtime.trace_id(), Jsonb(trace)))
+
+
 async def confirm(db, user_id: str, dialog_id: UUID, intent: Confirmation, key: str, client):
     await lock_dialog(db, user_id, dialog_id)
     row = await one(db, """
@@ -61,16 +68,19 @@ async def confirm(db, user_id: str, dialog_id: UUID, intent: Confirmation, key: 
     if row["proposal_state"] == "replaced":
         raise HTTPException(409, "Proposal has been replaced")
     try:
-        ticket = await tools.confirm(client, intent, key, row["proposal"])
+        with runtime.span("tool.create_ticket", "TOOL", phase="confirm"):
+            ticket = await tools.confirm(client, intent, key, row["proposal"])
     except tools.ToolError as exc:
+        runtime.outcome("tool_error", exc.code)
         raise HTTPException(exc.status, exc.code) from None
     trace = {"request_id": str(row["request_id"]), "outcome": "confirmed",
              "tools": [{"name": "create_ticket", "phase": "confirm", "status": "ok"}]}
-    async with db.transaction():
-        await db.execute("UPDATE requests SET proposal_state = 'confirmed' WHERE request_id = %s",
-                         (row["request_id"],))
-        saved = await one(db, "INSERT INTO retrieval_traces (details) VALUES (%s) RETURNING trace_id",
-                          (Jsonb(trace),))
+    with runtime.span("persist"):
+        async with db.transaction():
+            await db.execute("UPDATE requests SET proposal_state = 'confirmed' WHERE request_id = %s",
+                             (row["request_id"],))
+            saved = await save_trace(db, trace)
+    runtime.outcome("confirmed")
     return {"ticket": ticket, "trace": trace, **saved}
 
 
@@ -168,6 +178,7 @@ def verify(message: dict, payload: dict, trace: dict):
         return rag.verify_draft(draft, payload["passages"], trace["hits"])
     # Return exactly the user's note. It is never cited as a verified service rule.
     trace["memory"]["selected"] = number
+    runtime.snapshot(selected_memory=number)
     return "В вашей памяти сохранено «" + payload["memory"][number - 1]["value"] + "».", [], "recalled"
 
 
@@ -175,10 +186,16 @@ async def stream_draft(chat, payload, trace, prompt, events):
     """Only stream the answer field once the earlier evidence is complete and valid."""
     prompt += CONFIG["stream"]["prompt"] + rag.ANSWER["model_suffix"].get(chat.endpoint.model, "")
     messages = [{"role": "system", "content": prompt}, {"role": "user", "content": rag.encode(payload)}]
+    stream = chat.stream(messages, max_tokens=rag.ANSWER["max_tokens"],
+                         temperature=rag.ANSWER["temperature"],
+                         response_format=response_format(chat.endpoint.model, StreamDraft))
+    async with aclosing(stream):
+        return await consume_draft(stream, payload, trace, events)
+
+
+async def consume_draft(stream, payload, trace, events):
     raw = ""
-    async for part in chat.stream(messages, max_tokens=rag.ANSWER["max_tokens"],
-                                  temperature=rag.ANSWER["temperature"],
-                                  response_format=response_format(chat.endpoint.model, StreamDraft)):
+    async for part in stream:
         if not part.text:
             continue
         raw += part.text
@@ -207,8 +224,7 @@ async def check_epoch(db, user_id: str, epoch: int):
 async def finish(db, user_id, request, trace, answer, sources, proposal):
     async with db.transaction():
         await check_epoch(db, user_id, request["memory_epoch"])
-        saved = await one(db, "INSERT INTO retrieval_traces (details) VALUES (%s) RETURNING trace_id",
-                          (Jsonb(trace),))
+        saved = await save_trace(db, trace)
         request_id = request["request_id"]
         await db.execute("INSERT INTO messages (request_id, role, content) VALUES (%s, 'assistant', %s)",
                          (request_id, answer))
@@ -229,25 +245,37 @@ async def finish(db, user_id, request, trace, answer, sources, proposal):
 
 async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str,
                embeddings: ModelAPI, chat: ModelAPI, client, *, events: Events | None = None):
-    config = fingerprint([CONFIG, SETTINGS, tools.CONFIG, tools.FUNCTIONS,
+    config = fingerprint([CONFIG, SETTINGS, tools.CONFIG, tools.FUNCTIONS, runtime.LIMITS,
                           embeddings.endpoint.model, chat.endpoint.model])
-    request = await begin(db, user_id, dialog_id, key, query, config)
+    with runtime.span("request.begin"):
+        request = await begin(db, user_id, dialog_id, key, query, config)
+    run = runtime.CURRENT.get()
+    replay = request["state"] == "completed"
+    trace = {"hits": [], "config_version": config, "request_id": str(request["request_id"])}
+    runtime.question(query)
+    runtime.snapshot(config=config)
     try:
-        replay = request["state"] == "completed"
         if events:
             await events.emit("start", request_id=request["request_id"], state=request["state"], replay=replay)
         if replay:
+            runtime.snapshot(original_trace_id=str(request["trace_id"]))
+            runtime.outcome("replay")
             if events:
                 await events.extend(request["answer"], CONFIG["stream"]["chunk_chars"])
+            if run:
+                run.completed = True
             return request
         if events:
             await events.emit("status", stage="planning")
-        trace = {"hits": []}
-        turns, turn_ids = await recent_turns(db, dialog_id, request["memory_epoch"])
-        hits, trace["memory"], vector = await memory.search(db, user_id, query, embeddings)
-        facts = select_facts(hits, trace["memory"])
-        trace.update(config_version=config, request_id=str(request["request_id"]),
-                     history={"requests": turn_ids, "context_chars": len(rag.encode(turns))})
+        with runtime.span("history"):
+            turns, turn_ids = await recent_turns(db, dialog_id, request["memory_epoch"])
+            trace["history"] = {"requests": turn_ids, "context_chars": len(rag.encode(turns))}
+            runtime.snapshot(history=[runtime.topics(t["user"]) for t in turns])
+        with runtime.span("memory", "RETRIEVER"):
+            hits, trace["memory"], vector = await memory.search(db, user_id, query, embeddings)
+            facts = select_facts(hits, trace["memory"])
+            runtime.snapshot(memory=[{k: v for k, v in hit.items() if k != "fact_id"}
+                                     for hit in trace["memory"]["hits"]])
         payload = {"question": query, "passages": [], "memory": facts, "history": turns}
         agent = actions.Agent(user_id, scenario, client, chat, embeddings, vector,
                               await pending(db, dialog_id), payload, trace, events_out=events)
@@ -267,14 +295,28 @@ async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str
 
         answer, sources, outcome = await agent.run(answer_from_context, check_memory)
         trace["outcome"] = outcome
+        runtime.outcome(outcome, trace.get("stop_reason"))
         trace["citations"] = [{k: v for k, v in s.items() if k != "quote"} for s in sources]
+        runtime.snapshot(citations=trace["citations"])
         if events:
             await events.extend(answer, CONFIG["stream"]["chunk_chars"])
-        return await finish(db, user_id, request, trace, answer, sources, agent.proposal)
+        with runtime.span("persist"):
+            result = await finish(db, user_id, request, trace, answer, sources, agent.proposal)
+        if run:
+            run.completed = True
+        return result
     except (Exception, asyncio.CancelledError) as exc:
-        state = "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed"
-        await db.execute("""
-            UPDATE requests SET state = %s, finished_at = now()
-            WHERE request_id = %s AND state = 'running'
-        """, (state, request["request_id"]))
+        cause = runtime.reason(exc)
+        state = "cancelled" if cause == "cancelled" else "failed"
+        limited = isinstance(exc, runtime.Limit) or cause == "deadline"
+        runtime.outcome("limit_reached" if limited else state, cause)
+        if not replay:
+            trace.update(outcome="limit_reached" if limited else state, stop_reason=cause)
+            with runtime.span("persist.failure"):
+                async with db.transaction():
+                    saved = await save_trace(db, trace)
+                    await db.execute("""
+                        UPDATE requests SET state = %s, finished_at = now(), trace_id = %s
+                        WHERE request_id = %s AND state = 'running'
+                    """, (state, saved["trace_id"], request["request_id"]))
         raise

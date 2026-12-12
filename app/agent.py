@@ -6,17 +6,18 @@ from uuid import UUID
 
 import httpx
 import psycopg
-from fastapi import Depends, FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import dialogs, domain, memory, tools
+from . import dialogs, domain, memory, runtime, tools
 from .auth import TokenUser
 from .model_api import Endpoint, ModelAPI, ModelResponseError
 from .rag import SEARCH, IndexUnavailable, ask
 from .storage import async_session, one, rows
 from .streaming import EventStream
+from .telemetry import Monitor
 
 WEB = Path(__file__).with_name("web")
 
@@ -67,6 +68,7 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
     api = FastAPI(title="NimbusDesk Agent")
     api.state.scenario = scenario
     api.state.domain_url = domain_url
+    api.add_middleware(Monitor, scenario=scenario)
     api.mount("/static", StaticFiles(directory=WEB), name="static")
 
     @api.get("/", include_in_schema=False)
@@ -78,7 +80,13 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
 
     @api.exception_handler(IndexUnavailable)
     async def index_error(request, exc):
+        runtime.outcome("failed", "index_unavailable")
         return JSONResponse({"detail": "Knowledge index unavailable. Run make seed."}, status_code=503)
+
+    @api.exception_handler(runtime.Limit)
+    async def limit_error(request, exc):
+        runtime.outcome("limit_reached", exc.code)
+        return JSONResponse({"detail": "Request limit exceeded", "limit": exc.code}, status_code=422)
 
     @api.exception_handler(psycopg.Error)
     async def storage_error(request, exc):
@@ -92,6 +100,15 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
     @api.get("/health")
     def health():
         return {"service": "agent", "status": "ok"}
+
+    @api.get("/traces/{trace_id}")
+    async def measurement(trace_id: UUID, user_id: TokenUser, db: Database):
+        row = await one(db, """
+            SELECT trace_id, details FROM request_metrics WHERE trace_id = %s AND user_id = %s
+        """, (trace_id, user_id))
+        if not row:
+            raise HTTPException(404, "Trace not found")
+        return row
 
     @api.post("/knowledge/ask")
     async def knowledge(question: Question, user_id: TokenUser, embed: Embeddings):

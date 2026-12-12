@@ -26,6 +26,10 @@ idna==3.22
     # via
     #   anyio
     #   httpx
+opentelemetry-proto==1.37.0
+    # via -r requirements.in
+protobuf==6.33.6
+    # via opentelemetry-proto
 psycopg==3.2.9
     # via -r requirements.in
 psycopg-binary==3.2.9 ; implementation_name != 'pypy'

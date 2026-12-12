@@ -3,10 +3,14 @@
 import json
 import math
 import os
+import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 
 import httpx
+
+from . import runtime
 
 
 class ModelResponseError(Exception):
@@ -43,11 +47,11 @@ class ModelAPI:
         self.client = client
         self.endpoint = endpoint
 
-    async def _post(self, path: str, **params) -> dict:
+    async def _post(self, path: str, payload: dict) -> dict:
         response = await self.client.post(
             f"{self.endpoint.base_url}/{path}",
             headers=self.endpoint.headers,
-            json={"model": self.endpoint.model, **params},
+            json=payload,
         )
         response.raise_for_status()
         try:
@@ -58,10 +62,33 @@ class ModelAPI:
             raise ModelResponseError("Expected a provider response object")
         return payload
 
+    async def _complete(self, path, **params):
+        payload = {"model": self.endpoint.model, **params}
+        attempt = 0
+        while True:
+            try:
+                with runtime.model_attempt(self.endpoint, payload, attempt) as info:
+                    start = time.monotonic_ns()
+                    try:
+                        result = await self._post(path, payload)
+                    finally:
+                        info["provider_ms"] = runtime.elapsed(start)
+                    info["_usage"] = result.get("usage")
+                    if path == "embeddings":
+                        return self._vectors(result, params["input"])
+                    message = self._message(result)
+                    info["_output_bytes"] = len(json.dumps(message, ensure_ascii=False).encode())
+                    return message
+            except httpx.HTTPError as exc:
+                if not await runtime.retry(exc, attempt):
+                    raise
+                attempt += 1
+
     async def embed(self, texts: list[str]) -> list[list[float]]:
-        if not texts:
-            return []
-        result = await self._post("embeddings", input=texts)
+        return await self._complete("embeddings", input=texts) if texts else []
+
+    @staticmethod
+    def _vectors(result, texts):
         try:
             items = sorted(result["data"], key=lambda item: item["index"])
             vectors = [item["embedding"] for item in items]
@@ -81,10 +108,13 @@ class ModelAPI:
         response_format: dict | None = None, temperature: float | None = None,
     ) -> dict:
         options = {"tools": tools, "response_format": response_format, "temperature": temperature}
-        result = await self._post(
+        return await self._complete(
             "chat/completions", messages=messages, max_tokens=max_tokens,
             **{key: value for key, value in options.items() if value is not None},
         )
+
+    @staticmethod
+    def _message(result):
         try:
             choice = result["choices"][0]
             message = choice["message"]
@@ -111,6 +141,40 @@ class ModelAPI:
             payload["response_format"] = response_format
         if temperature is not None:
             payload["temperature"] = temperature
+        attempt = 0
+        while True:
+            received = False
+            try:
+                with runtime.model_attempt(self.endpoint, payload, attempt) as info:
+                    start = time.monotonic_ns()
+                    # Time spent consuming a yielded chunk (validation, SSE backpressure)
+                    # is not time waiting for the provider.
+                    consume_ns = 0
+                    try:
+                        async with aclosing(self._events(payload)) as stream:
+                            async for event in stream:
+                                if event.text:
+                                    received = True
+                                    if info.get("first_fragment_ms") is None and event.text.strip():
+                                        info["first_fragment_ms"] = runtime.elapsed(start)
+                                    info["_output_bytes"] = info.get("_output_bytes", 0) + len(event.text.encode())
+                                if event.usage:
+                                    info["_usage"] = event.usage
+                                before = time.monotonic_ns()
+                                try:
+                                    yield event
+                                finally:
+                                    consume_ns += time.monotonic_ns() - before
+                    finally:
+                        info["provider_ms"] = runtime.elapsed(start + consume_ns)
+                return
+            except httpx.HTTPError as exc:
+                # Never restart a JSON object once its prefix reached the parser.
+                if received or not await runtime.retry(exc, attempt):
+                    raise
+                attempt += 1
+
+    async def _events(self, payload):
         async with self.client.stream(
             "POST", f"{self.endpoint.base_url}/chat/completions",
             headers=self.endpoint.headers, json=payload,
@@ -122,15 +186,20 @@ class ModelAPI:
                 data = line[5:].strip()
                 if data == "[DONE]":
                     return
-                chunk = json.loads(data)
-                if "error" in chunk:
-                    raise ModelResponseError("Provider error in stream")
-                for choice in chunk["choices"]:
-                    if choice.get("finish_reason") not in (None, "stop") or choice["delta"].get("tool_calls"):
-                        raise ModelResponseError("Incomplete streamed answer")
-                    text = choice["delta"].get("content")
-                    if text:
-                        yield ChatEvent(text=text)
-                if chunk.get("usage"):
-                    yield ChatEvent(usage=chunk["usage"])
+                try:
+                    chunk = json.loads(data)
+                    if "error" in chunk:
+                        raise ModelResponseError("Provider error in stream")
+                    for choice in chunk["choices"]:
+                        if choice.get("finish_reason") not in (None, "stop") or choice["delta"].get("tool_calls"):
+                            raise ModelResponseError("Incomplete streamed answer")
+                        text = choice["delta"].get("content")
+                        if text:
+                            if not isinstance(text, str):
+                                raise ModelResponseError("Invalid streamed content")
+                            yield ChatEvent(text=text)
+                    if chunk.get("usage"):
+                        yield ChatEvent(usage=chunk["usage"])
+                except (ValueError, TypeError, AttributeError, KeyError) as exc:
+                    raise ModelResponseError("Invalid stream chunk") from exc
         raise ModelResponseError("Stream ended before [DONE]")

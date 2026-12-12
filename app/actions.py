@@ -6,7 +6,7 @@ from uuid import UUID
 import httpx
 from pydantic import ValidationError
 
-from . import rag, tools
+from . import rag, runtime, tools
 from .model_api import ModelAPI
 from .streaming import Events
 from .tools import CONFIG, FUNCTIONS, LIMITS, ToolError
@@ -68,6 +68,17 @@ class Agent:
         event = self.reserve(name, args)
         if self.events_out:
             await self.events_out.emit("status", stage="tool", name=name)
+        with runtime.span("tool." + name, "TOOL", step=self.trace["steps"]) as info:
+            feedback = await self.invoke(name, args, event)
+            if name == "get_account" and self.account["plan"] in {"Starter", "Team", "Business"}:
+                info["plan"] = self.account["plan"]
+            elif name == "get_service_status":
+                info["service"] = args.service_id
+            elif name == "create_ticket":
+                info["phase"] = event["phase"]
+            return feedback
+
+    async def invoke(self, name, args, event):
         if name == "search_knowledge":
             query = args.query
             context, details = await rag.search_knowledge(
@@ -114,6 +125,7 @@ class Agent:
     async def plan(self, check_memory):
         prompt = CONFIG["planner"]["prompt"] + rag.ANSWER["model_suffix"].get(self.chat.endpoint.model, "")
         pending = {k: v for k, v in (self.pending or {}).items() if k != "proposal_id"}
+        runtime.snapshot(has_pending=bool(pending))
         messages = [{"role": "system", "content": prompt},
                     {"role": "user", "content": rag.encode({**self.payload, "pending": pending})}]
         self.trace.update(tools=self.events, steps=0, limits={

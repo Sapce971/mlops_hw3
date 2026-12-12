@@ -1,4 +1,4 @@
-.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream storage-ready seed reindex test-storage test dev down clean
+.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces metrics storage-ready seed reindex test-storage test dev down clean
 
 init:
 	python3 tools/init_env.py
@@ -26,6 +26,14 @@ seed: storage-ready
 
 reindex: storage-ready
 	docker compose run --rm --no-deps -T agent python -m app.memory
+
+metrics:
+	docker compose run --rm --no-deps -T agent python -m app.metrics
+
+smoke-traces: storage-ready
+	docker compose up -d --wait phoenix
+	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
+		python -m unittest discover -s tests -p 'smoke_traces.py' -v
 
 test-storage: TEST_PATTERN = test_storage.py
 test: TEST_PATTERN = test_*.py

@@ -5,8 +5,11 @@ export class ApiError extends Error {
       404: "Запись недоступна. Обновите список.",
       409: "Данные изменились или диалог занят. Обновите диалог и повторите запрос.",
       422: "Проверьте заполненные поля.",
+      429: "Все обработчики заняты. Повторите запрос позже.",
       502: "Сервис временно недоступен.",
       503: "Сервис временно недоступен.",
+      504: "Время ожидания истекло. Попробуйте ещё раз.",
+      limit_reached: "Достигнут лимит запроса. Попробуйте упростить вопрос.",
     }[status] || "Не удалось выполнить запрос.");
     this.status = status;
   }
@@ -47,7 +50,10 @@ export async function readStream(response, onEvent) {
         if (!requestId || data.request_id !== requestId || Number(fields.id) !== ++sequence) {
           throw new Error("Unexpected event");
         }
-        if (fields.event === "error") throw new ApiError(data.code === "context_changed" ? 409 : 502);
+        if (fields.event === "error") {
+          const status = {context_changed: 409, deadline: 504, limit_reached: "limit_reached"};
+          throw new ApiError(status[data.code] || 502);
+        }
         if (fields.event === "done" && data.state === "completed") return data;
         onEvent(fields.event, data);
       }

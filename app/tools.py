@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from . import rag
+from . import rag, runtime
 from .domain import Account, Confirmation, Proposal, ServiceStatus, Ticket, TicketDraft
 
 CONFIG = tomllib.loads(Path(__file__).with_name("tools.toml").read_text(encoding="utf-8"))
@@ -113,10 +113,22 @@ async def domain(client: httpx.AsyncClient, spec: Spec, method: str, path: str,
         options["json"] = body.model_dump(mode="json")
     if key is not None:
         options["headers"] = {"Idempotency-Key": key}
-    try:
-        response = await client.request(method, path, **options)
-    except httpx.HTTPError:
-        raise ToolError("domain_unavailable", 502) from None
+    attempt = 0
+    while True:
+        try:
+            with runtime.span("domain.http", method=method, attempt=attempt + 1) as info:
+                response = await client.request(method, path, **options)
+                info["http_status"] = response.status_code
+                if response.status_code == 429 or response.status_code >= 500:
+                    response.raise_for_status()
+                if not response.is_success:
+                    info["status"] = "error"
+                break
+        except httpx.HTTPError as exc:
+            # A proposal is not idempotent. Confirmation reuses the same body and key.
+            if (method != "GET" and not key) or not await runtime.retry(exc, attempt):
+                raise ToolError("domain_unavailable", 502) from None
+            attempt += 1
     if response.status_code in (401, 403, 404, 409, 422):
         code = {401: "unauthorized", 403: "access_denied", 404: "not_found_or_forbidden",
                 409: "conflict", 422: "invalid_arguments"}[response.status_code]

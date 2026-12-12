@@ -1,0 +1,10 @@
+# Per application process. Reject overload instead of queueing without a deadline.
+parallel = 8
+deadline_seconds = 180
+llm_calls = 5
+embedding_calls = 4
+# Across attempts, including schemas, history, retrieval, tools and embeddings.
+input_bytes = 100000
+output_tokens = 7168
+retries = 2
+retry_delay_seconds = 0.15

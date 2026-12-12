@@ -7,6 +7,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from .runtime import CURRENT
+
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -24,6 +26,8 @@ def token_user(
         raise HTTPException(401, "Invalid token", headers={"WWW-Authenticate": "Bearer"})
     if request.query_params:
         raise HTTPException(422, "Unexpected query parameters")
+    if run := CURRENT.get():
+        run.user = users[0]
     return users[0]
 
 

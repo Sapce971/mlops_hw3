@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from . import runtime
 from .knowledge import SETTINGS, fingerprint, index_version
 from .model_api import ModelAPI, ModelResponseError
 from .storage import connect
@@ -76,10 +77,13 @@ async def search_knowledge(query: str, user_id: str, embeddings: ModelAPI, scena
                            *, vector: list[float] | None = None):
     if vector is None:
         vector, = await embeddings.embed([query])
-    index, rows = await asyncio.to_thread(
-        nearest, scenario, user_id, vector, index_version(embeddings.endpoint),
-    )
-    context, hits = select_context(rows, SEARCH["context_chars"])
+    with runtime.span("knowledge.search", "RETRIEVER", top_k=SEARCH["top_k"]) as info:
+        index, rows = await asyncio.to_thread(
+            nearest, scenario, user_id, vector, index_version(embeddings.endpoint),
+        )
+        context, hits = select_context(rows, SEARCH["context_chars"])
+        info["included"] = len(context)
+        runtime.snapshot(search_topics=runtime.topics(query), index=index, passages=hits)
     trace = {
         **index, "metric": "cosine", "top_k": SEARCH["top_k"],
         "filters": ["current", "public_or_same_tenant", "operator_role_for_operator_scope"],
@@ -129,7 +133,8 @@ def verify_draft(draft: Draft, context: list[dict], hits: list[dict]):
 def save_trace(scenario: UUID | None, trace: dict) -> UUID:
     with connect(scenario) as db:
         return db.execute(
-            "INSERT INTO retrieval_traces (details) VALUES (%s) RETURNING trace_id", (Jsonb(trace),)
+            "INSERT INTO retrieval_traces (trace_id, details) VALUES (%s, %s) RETURNING trace_id",
+            (runtime.trace_id(), Jsonb(trace))
         ).fetchone()[0]
 
 
@@ -144,6 +149,7 @@ async def generate(chat: ModelAPI, payload: dict, prompt: str = ANSWER["prompt"]
 
 
 async def ask(query: str, user_id: str, embeddings: ModelAPI, chat: ModelAPI, scenario: UUID | None):
+    runtime.question(query)
     context, trace = await search_knowledge(query, user_id, embeddings, scenario)
     trace["config_version"] = fingerprint(SETTINGS)
     if context:
@@ -157,5 +163,9 @@ async def ask(query: str, user_id: str, embeddings: ModelAPI, chat: ModelAPI, sc
         answer, sources, outcome = UNKNOWN, [], "empty_context"
     trace["outcome"] = outcome
     trace["citations"] = [{k: v for k, v in s.items() if k != "quote"} for s in sources]
-    trace_id = await asyncio.to_thread(save_trace, scenario, trace)
+    with runtime.span("persist"):
+        trace_id = await asyncio.to_thread(save_trace, scenario, trace)
+    runtime.outcome(outcome)
+    if run := runtime.CURRENT.get():
+        run.completed = True
     return {"answer": answer, "sources": sources, "trace_id": trace_id, "trace": trace}
