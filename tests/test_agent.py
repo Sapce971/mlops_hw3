@@ -31,7 +31,7 @@ def auth(user):
     return {"Authorization": "Bearer " + os.environ["TOKEN_" + user.upper()]}
 
 
-class AgentTests(unittest.TestCase):
+class AgentFixture(unittest.TestCase):
     def setUp(self):
         self.scenario = self.enterContext(isolated_scenario())
         self.embed = self.enterContext(patch.object(ModelAPI, "embed", side_effect=lambda texts: [
@@ -72,6 +72,8 @@ class AgentTests(unittest.TestCase):
         with connect(self.scenario) as db:
             return db.execute("SELECT count(*), (SELECT count(*) FROM ticket_proposals) FROM tickets").fetchone()
 
+
+class AgentTests(AgentFixture):
     def test_multi_step_account_and_search_are_grounded(self):
         account = invoke(dict(call("get_account"), index=0))
         search = invoke(call("search_knowledge", query="Размер файла Team"))

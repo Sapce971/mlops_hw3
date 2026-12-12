@@ -1,11 +1,14 @@
 import os
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 import httpx
 import psycopg
 from fastapi import Depends, FastAPI, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import dialogs, domain, memory, tools
@@ -13,6 +16,9 @@ from .auth import TokenUser
 from .model_api import Endpoint, ModelAPI, ModelResponseError
 from .rag import SEARCH, IndexUnavailable, ask
 from .storage import async_session, one, rows
+from .streaming import EventStream
+
+WEB = Path(__file__).with_name("web")
 
 
 class Question(BaseModel):
@@ -30,7 +36,8 @@ async def embeddings():
         yield ModelAPI(client, Endpoint.from_env("EMBED"))
 
 
-async def domain_client(request: Request, user_id: TokenUser):
+@asynccontextmanager
+async def open_domain(request: Request):
     state = request.app.state
     # A scenario must never fall through to the production domain database.
     transport = None
@@ -41,6 +48,11 @@ async def domain_client(request: Request, user_id: TokenUser):
         headers={"Authorization": request.headers["Authorization"]},
         timeout=tools.LIMITS["http_timeout"], follow_redirects=False, trust_env=False,
     ) as client:
+        yield client
+
+
+async def domain_client(request: Request, user_id: TokenUser):
+    async with open_domain(request) as client:
         yield client
 
 
@@ -55,6 +67,14 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
     api = FastAPI(title="NimbusDesk Agent")
     api.state.scenario = scenario
     api.state.domain_url = domain_url
+    api.mount("/static", StaticFiles(directory=WEB), name="static")
+
+    @api.get("/", include_in_schema=False)
+    def home():
+        return FileResponse(WEB / "index.html", headers={
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            "Cache-Control": "no-cache",
+        })
 
     @api.exception_handler(IndexUnavailable)
     async def index_error(request, exc):
@@ -87,7 +107,11 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
     @api.get("/dialogs")
     async def list_dialogs(user_id: TokenUser, db: Database):
         return await rows(db, """
-            SELECT dialog_id, created_at FROM dialogs WHERE user_id = %s ORDER BY created_at DESC
+            SELECT d.dialog_id, d.created_at, (
+                SELECT left(m.content, 90) FROM requests r JOIN messages m USING (request_id)
+                WHERE r.dialog_id = d.dialog_id AND r.state = 'completed' AND m.role = 'user'
+                ORDER BY m.message_id LIMIT 1
+            ) AS title FROM dialogs d WHERE d.user_id = %s ORDER BY d.created_at DESC
         """, (user_id,))
 
     @api.get("/dialogs/{dialog_id}/messages")
@@ -107,6 +131,27 @@ def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -
                       db: Database, embed: Embeddings, client: DomainClient):
         chat = ModelAPI(embed.client, Endpoint.from_env("LLM"))
         return await dialogs.send(db, scenario, user_id, dialog_id, key, question.query, embed, chat, client)
+
+    @api.post("/dialogs/{dialog_id}/messages/stream", response_class=EventStream, status_code=200)
+    async def stream_message(request: Request, dialog_id: UUID, question: Question,
+                             user_id: TokenUser, key: RequestKey):
+        """POST SSE. start, status, delta, then done or error. Disconnect to cancel."""
+
+        async def run(events):
+            # Own these resources until the last event, even on FastAPI versions that
+            # close generator dependencies before a streaming response starts.
+            async with (
+                async_session(scenario) as db,
+                open_domain(request) as client,
+                httpx.AsyncClient(timeout=float(os.environ["MODEL_TIMEOUT"])) as models,
+            ):
+                return await dialogs.send(
+                    db, scenario, user_id, dialog_id, key, question.query,
+                    ModelAPI(models, Endpoint.from_env("EMBED")),
+                    ModelAPI(models, Endpoint.from_env("LLM")), client, events=events,
+                )
+
+        return EventStream(run)
 
     @api.get("/dialogs/{dialog_id}/proposal")
     async def pending(dialog_id: UUID, user_id: TokenUser, db: Database):

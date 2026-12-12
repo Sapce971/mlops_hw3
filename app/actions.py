@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from . import rag, tools
 from .model_api import ModelAPI
+from .streaming import Events
 from .tools import CONFIG, FUNCTIONS, LIMITS, ToolError
 
 ERRORS = {
@@ -43,6 +44,7 @@ class Agent:
     pending: dict | None
     payload: dict
     trace: dict
+    events_out: Events | None = None
     account: dict | None = None
     proposal: dict | None = None
     replies: list[str] = field(default_factory=list)
@@ -64,6 +66,8 @@ class Agent:
         if name == "get_service_status" and self.account is None:
             await self.execute("get_account", tools.Strict())
         event = self.reserve(name, args)
+        if self.events_out:
+            await self.events_out.emit("status", stage="tool", name=name)
         if name == "search_knowledge":
             query = args.query
             context, details = await rag.search_knowledge(

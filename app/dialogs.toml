@@ -9,6 +9,13 @@ context_chars = 1200
 turns = 6
 context_chars = 2200
 
+[stream]
+chunk_chars = 28
+prompt = """
+Для потокового ответа верни поля объекта строго в порядке recall, evidence, answer.
+Сначала закончи все цитаты, только затем начни последнюю строку answer.
+"""
+
 [dialog]
 schema_models = ["qwen3:8b"]
 prompt = """

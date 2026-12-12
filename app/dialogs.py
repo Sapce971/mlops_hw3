@@ -5,7 +5,8 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
-from pydantic import Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic_core import from_json
 
 from . import actions, memory, rag, tools
 from .domain import Confirmation
@@ -13,6 +14,7 @@ from .knowledge import SETTINGS, fingerprint
 from .memory import CONFIG
 from .model_api import ModelAPI
 from .storage import one, rows
+from .streaming import Events
 
 
 async def owned(db, user_id: str, dialog_id: UUID):
@@ -24,7 +26,9 @@ async def owned(db, user_id: str, dialog_id: UUID):
 async def history(db, user_id: str, dialog_id: UUID):
     await owned(db, user_id, dialog_id)
     return await rows(db, """
-        SELECT m.request_id, m.role, m.content FROM messages m JOIN requests r USING (request_id)
+        SELECT m.request_id, m.role, m.content, r.created_at,
+               CASE WHEN m.role = 'assistant' THEN r.sources END AS sources
+        FROM messages m JOIN requests r USING (request_id)
         WHERE r.dialog_id = %s AND r.state = 'completed' ORDER BY m.message_id
     """, (dialog_id,))
 
@@ -135,11 +139,18 @@ class DialogDraft(rag.Draft):
     recall: int = Field(ge=0)
 
 
-def response_format(model: str) -> dict:
+class StreamDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    recall: int = Field(ge=0)
+    evidence: list[rag.Evidence]
+    answer: str
+
+
+def response_format(model: str, schema=DialogDraft) -> dict:
     if model not in CONFIG["dialog"]["schema_models"]:
         return {"type": "json_object"}
     return {"type": "json_schema", "json_schema": {
-        "name": "dialog_answer", "strict": True, "schema": DialogDraft.model_json_schema(),
+        "name": "dialog_answer", "strict": True, "schema": schema.model_json_schema(),
     }}
 
 
@@ -158,6 +169,32 @@ def verify(message: dict, payload: dict, trace: dict):
     # Return exactly the user's note. It is never cited as a verified service rule.
     trace["memory"]["selected"] = number
     return "В вашей памяти сохранено «" + payload["memory"][number - 1]["value"] + "».", [], "recalled"
+
+
+async def stream_draft(chat, payload, trace, prompt, events):
+    """Only stream the answer field once the earlier evidence is complete and valid."""
+    prompt += CONFIG["stream"]["prompt"] + rag.ANSWER["model_suffix"].get(chat.endpoint.model, "")
+    messages = [{"role": "system", "content": prompt}, {"role": "user", "content": rag.encode(payload)}]
+    raw = ""
+    async for part in chat.stream(messages, max_tokens=rag.ANSWER["max_tokens"],
+                                  temperature=rag.ANSWER["temperature"],
+                                  response_format=response_format(chat.endpoint.model, StreamDraft)):
+        if not part.text:
+            continue
+        raw += part.text
+        try:
+            obj = from_json(raw, allow_partial="trailing-strings")
+            if not isinstance(obj, dict) or list(obj) != ["recall", "evidence", "answer"]:
+                continue
+            draft = DialogDraft.model_validate(obj)
+        except ValueError:
+            continue
+        if not draft.recall and draft.answer:
+            _, sources, _ = rag.verify_draft(draft, payload["passages"], trace["hits"])
+            if sources:
+                await events.extend(draft.answer, CONFIG["stream"]["chunk_chars"])
+    # Re-parse the complete object with the same checks as the JSON endpoint.
+    return verify({"content": raw}, payload, trace)
 
 
 async def check_epoch(db, user_id: str, epoch: int):
@@ -191,13 +228,20 @@ async def finish(db, user_id, request, trace, answer, sources, proposal):
 
 
 async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str,
-               embeddings: ModelAPI, chat: ModelAPI, client):
+               embeddings: ModelAPI, chat: ModelAPI, client, *, events: Events | None = None):
     config = fingerprint([CONFIG, SETTINGS, tools.CONFIG, tools.FUNCTIONS,
                           embeddings.endpoint.model, chat.endpoint.model])
     request = await begin(db, user_id, dialog_id, key, query, config)
-    if request["state"] == "completed":
-        return request
     try:
+        replay = request["state"] == "completed"
+        if events:
+            await events.emit("start", request_id=request["request_id"], state=request["state"], replay=replay)
+        if replay:
+            if events:
+                await events.extend(request["answer"], CONFIG["stream"]["chunk_chars"])
+            return request
+        if events:
+            await events.emit("status", stage="planning")
         trace = {"hits": []}
         turns, turn_ids = await recent_turns(db, dialog_id, request["memory_epoch"])
         hits, trace["memory"], vector = await memory.search(db, user_id, query, embeddings)
@@ -206,10 +250,15 @@ async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str
                      history={"requests": turn_ids, "context_chars": len(rag.encode(turns))})
         payload = {"question": query, "passages": [], "memory": facts, "history": turns}
         agent = actions.Agent(user_id, scenario, client, chat, embeddings, vector,
-                              await pending(db, dialog_id), payload, trace)
+                              await pending(db, dialog_id), payload, trace, events_out=events)
 
         async def answer_from_context(payload, trace, hint):
-            message = await rag.generate(chat, payload, CONFIG["dialog"]["prompt"] + hint,
+            prompt = CONFIG["dialog"]["prompt"] + hint
+            if events:
+                await events.emit("status", stage="generating")
+                if not agent.replies:
+                    return await stream_draft(chat, payload, trace, prompt, events)
+            message = await rag.generate(chat, payload, prompt,
                                          response_format=response_format(chat.endpoint.model))
             return verify(message, payload, trace)
 
@@ -219,6 +268,8 @@ async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str
         answer, sources, outcome = await agent.run(answer_from_context, check_memory)
         trace["outcome"] = outcome
         trace["citations"] = [{k: v for k, v in s.items() if k != "quote"} for s in sources]
+        if events:
+            await events.extend(answer, CONFIG["stream"]["chunk_chars"])
         return await finish(db, user_id, request, trace, answer, sources, agent.proposal)
     except (Exception, asyncio.CancelledError) as exc:
         state = "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed"

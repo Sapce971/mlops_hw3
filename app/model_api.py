@@ -96,7 +96,9 @@ class ModelAPI:
             raise ModelResponseError("Incomplete chat completion")
         return message
 
-    async def stream(self, messages: list[dict], *, max_tokens: int) -> AsyncIterator[ChatEvent]:
+    async def stream(self, messages: list[dict], *, max_tokens: int,
+                     response_format: dict | None = None, temperature: float | None = None
+                     ) -> AsyncIterator[ChatEvent]:
         """Stream visible answer text and usage separately from reasoning and role events."""
         payload = {
             "model": self.endpoint.model,
@@ -105,6 +107,10 @@ class ModelAPI:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        if response_format is not None:
+            payload["response_format"] = response_format
+        if temperature is not None:
+            payload["temperature"] = temperature
         async with self.client.stream(
             "POST", f"{self.endpoint.base_url}/chat/completions",
             headers=self.endpoint.headers, json=payload,
@@ -120,7 +126,7 @@ class ModelAPI:
                 if "error" in chunk:
                     raise ModelResponseError("Provider error in stream")
                 for choice in chunk["choices"]:
-                    if choice.get("finish_reason") not in (None, "stop"):
+                    if choice.get("finish_reason") not in (None, "stop") or choice["delta"].get("tool_calls"):
                         raise ModelResponseError("Incomplete streamed answer")
                     text = choice["delta"].get("content")
                     if text:
