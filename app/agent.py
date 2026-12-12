@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import dialogs, memory
+from . import dialogs, domain, memory, tools
 from .auth import TokenUser
 from .model_api import Endpoint, ModelAPI, ModelResponseError
 from .rag import SEARCH, IndexUnavailable, ask
@@ -30,15 +30,31 @@ async def embeddings():
         yield ModelAPI(client, Endpoint.from_env("EMBED"))
 
 
+async def domain_client(request: Request, user_id: TokenUser):
+    state = request.app.state
+    # A scenario must never fall through to the production domain database.
+    transport = None
+    if state.scenario is not None and state.domain_url is None:
+        transport = httpx.ASGITransport(app=domain.create_app(state.scenario))
+    async with httpx.AsyncClient(
+        base_url=state.domain_url or os.environ["DOMAIN_URL"], transport=transport,
+        headers={"Authorization": request.headers["Authorization"]},
+        timeout=tools.LIMITS["http_timeout"], follow_redirects=False, trust_env=False,
+    ) as client:
+        yield client
+
+
 Database = Annotated[psycopg.AsyncConnection, Depends(database)]
 Embeddings = Annotated[ModelAPI, Depends(embeddings)]
+DomainClient = Annotated[httpx.AsyncClient, Depends(domain_client)]
 FactVersion = Annotated[int, Header(alias="X-Fact-Version", ge=1)]
 RequestKey = Annotated[str, Header(alias="Idempotency-Key", pattern=r"^[!-~]{1,128}$")]
 
 
-def create_app(scenario: UUID | None = None) -> FastAPI:
+def create_app(scenario: UUID | None = None, *, domain_url: str | None = None) -> FastAPI:
     api = FastAPI(title="NimbusDesk Agent")
     api.state.scenario = scenario
+    api.state.domain_url = domain_url
 
     @api.exception_handler(IndexUnavailable)
     async def index_error(request, exc):
@@ -88,9 +104,19 @@ def create_app(scenario: UUID | None = None) -> FastAPI:
 
     @api.post("/dialogs/{dialog_id}/messages")
     async def message(dialog_id: UUID, question: Question, user_id: TokenUser, key: RequestKey,
-                      db: Database, embed: Embeddings):
+                      db: Database, embed: Embeddings, client: DomainClient):
         chat = ModelAPI(embed.client, Endpoint.from_env("LLM"))
-        return await dialogs.send(db, scenario, user_id, dialog_id, key, question.query, embed, chat)
+        return await dialogs.send(db, scenario, user_id, dialog_id, key, question.query, embed, chat, client)
+
+    @api.get("/dialogs/{dialog_id}/proposal")
+    async def pending(dialog_id: UUID, user_id: TokenUser, db: Database):
+        await dialogs.owned(db, user_id, dialog_id)
+        return await dialogs.pending(db, dialog_id)
+
+    @api.post("/dialogs/{dialog_id}/confirm")
+    async def confirm(dialog_id: UUID, intent: domain.Confirmation, user_id: TokenUser,
+                      key: RequestKey, db: Database, client: DomainClient):
+        return await dialogs.confirm(db, user_id, dialog_id, intent, key, client)
 
     @api.get("/memory")
     async def facts(user_id: TokenUser, db: Database):
@@ -113,8 +139,7 @@ def create_app(scenario: UUID | None = None) -> FastAPI:
 
     @api.post("/memory/search")
     async def search(question: Question, user_id: TokenUser, db: Database, embed: Embeddings):
-        vector, = await embed.embed([question.query])
-        hits, trace = await memory.search(db, user_id, vector, embed.endpoint)
+        hits, trace, _ = await memory.search(db, user_id, question.query, embed)
         return {"facts": hits, "trace": trace}
 
     return api

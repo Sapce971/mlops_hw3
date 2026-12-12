@@ -102,8 +102,22 @@ async def index_fact(db, fact: dict, embeddings: ModelAPI):
     return {**fact, "indexed": indexed}
 
 
-async def search(db, user_id: str, vector: list[float], endpoint: Endpoint):
-    version = index_version(endpoint)
+async def search(db, user_id: str, query: str, embeddings: ModelAPI):
+    version = index_version(embeddings.endpoint)
+    counts = await one(db, """
+        SELECT count(*) AS total, count(*) FILTER (
+            WHERE f.deleted_at IS NOT NULL OR f.version <> e.version
+        ) AS discarded
+        FROM memory_embeddings e JOIN memory_facts f USING (fact_id)
+        WHERE f.user_id = %s AND e.index_version = %s
+    """, (user_id, version))
+    trace = {
+        "index_version": version, "filters": ["owner", "not_deleted", "current_version"],
+        "stale_discarded": counts["discarded"], "top_k": MEMORY["top_k"], "hits": [],
+    }
+    if counts["total"] == counts["discarded"]:
+        return [], trace, None
+    vector, = await embeddings.embed([query])
     # Only the owner and exact current version can supply text. Filter before LIMIT.
     hits = await rows(db, """
         SELECT f.fact_id, f.memory_key, f.value, f.version,
@@ -113,18 +127,9 @@ async def search(db, user_id: str, vector: list[float], endpoint: Endpoint):
           AND vector_dims(e.embedding) = %s
         ORDER BY score DESC, f.fact_id LIMIT %s
     """, (json.dumps(vector, allow_nan=False), user_id, version, len(vector), MEMORY["top_k"]))
-    stale = await one(db, """
-        SELECT count(*) AS discarded FROM memory_embeddings e JOIN memory_facts f USING (fact_id)
-        WHERE f.user_id = %s AND e.index_version = %s
-          AND (f.deleted_at IS NOT NULL OR f.version <> e.version)
-    """, (user_id, version))
-    trace = {
-        "index_version": version, "filters": ["owner", "not_deleted", "current_version"],
-        "stale_discarded": stale["discarded"], "top_k": MEMORY["top_k"],
-        "hits": [{"fact_id": str(h["fact_id"]), "version": h["version"], "score": h["score"]}
-                 for h in hits],
-    }
-    return hits, trace
+    trace["hits"] = [{"fact_id": str(h["fact_id"]), "version": h["version"], "score": h["score"]}
+                     for h in hits]
+    return hits, trace, vector
 
 
 async def reindex(db, embeddings: ModelAPI):

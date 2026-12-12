@@ -12,26 +12,28 @@ import httpx
 import uvicorn
 
 from app.agent import create_app
+from app.domain import create_app as create_domain
 from app.memory import rebuild
 from app.seed import isolated_scenario, seed
 from app.storage import connect
 
 
-def serve(scenario, sock):
-    config = uvicorn.Config(create_app(scenario), log_level="warning", access_log=False)
+def serve(scenario, sock, service, domain_url):
+    app = create_domain(scenario) if service == "domain" else create_app(scenario, domain_url=domain_url)
+    config = uvicorn.Config(app, log_level="warning", access_log=False)
     uvicorn.Server(config).run(sockets=[sock])
 
 
 @contextmanager
-def worker(scenario):
+def worker(scenario, service="agent", domain_url=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        process = get_context("spawn").Process(target=serve, args=(scenario, sock))
+        process = get_context("spawn").Process(target=serve, args=(scenario, sock, service, domain_url))
         process.start()
         try:
             with httpx.Client(base_url=f"http://127.0.0.1:{sock.getsockname()[1]}",
                               headers={"Authorization": "Bearer " + os.environ["TOKEN_ALICE"]},
-                              timeout=2 * float(os.environ["MODEL_TIMEOUT"]) + 10) as client:
+                              timeout=7 * float(os.environ["MODEL_TIMEOUT"]) + 10) as client:
                 deadline = monotonic() + 15
                 while process.is_alive() and monotonic() < deadline:
                     try:

@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import Field, ValidationError
 
-from . import memory, rag
+from . import actions, memory, rag, tools
+from .domain import Confirmation
 from .knowledge import SETTINGS, fingerprint
 from .memory import CONFIG
 from .model_api import ModelAPI
@@ -28,7 +29,7 @@ async def history(db, user_id: str, dialog_id: UUID):
     """, (dialog_id,))
 
 
-async def begin(db, user_id: str, dialog_id: UUID, key: str, query: str, config: str):
+async def lock_dialog(db, user_id: str, dialog_id: UUID):
     await owned(db, user_id, dialog_id)
     # The session (not a transaction) holds this lock until the HTTP request ends.
     # A crashed worker loses the lock. Its unfinished request is safe to retire.
@@ -36,13 +37,48 @@ async def begin(db, user_id: str, dialog_id: UUID, key: str, query: str, config:
                      (str(dialog_id),))
     if not lock["acquired"]:
         raise HTTPException(409, "Dialog is busy")
+
+
+async def pending(db, dialog_id: UUID):
+    row = await one(db, """
+        SELECT proposal FROM requests WHERE dialog_id = %s AND proposal_state = 'pending'
+    """, (dialog_id,))
+    return row["proposal"] if row else None
+
+
+async def confirm(db, user_id: str, dialog_id: UUID, intent: Confirmation, key: str, client):
+    await lock_dialog(db, user_id, dialog_id)
+    row = await one(db, """
+        SELECT request_id, proposal, proposal_state FROM requests
+        WHERE dialog_id = %s AND proposal->>'proposal_id' = %s AND state = 'completed'
+    """, (dialog_id, str(intent.proposal_id)))
+    if not row:
+        raise HTTPException(404, "Proposal not found")
+    if row["proposal_state"] == "replaced":
+        raise HTTPException(409, "Proposal has been replaced")
+    try:
+        ticket = await tools.confirm(client, intent, key, row["proposal"])
+    except tools.ToolError as exc:
+        raise HTTPException(exc.status, exc.code) from None
+    trace = {"request_id": str(row["request_id"]), "outcome": "confirmed",
+             "tools": [{"name": "create_ticket", "phase": "confirm", "status": "ok"}]}
+    async with db.transaction():
+        await db.execute("UPDATE requests SET proposal_state = 'confirmed' WHERE request_id = %s",
+                         (row["request_id"],))
+        saved = await one(db, "INSERT INTO retrieval_traces (details) VALUES (%s) RETURNING trace_id",
+                          (Jsonb(trace),))
+    return {"ticket": ticket, "trace": trace, **saved}
+
+
+async def begin(db, user_id: str, dialog_id: UUID, key: str, query: str, config: str):
+    await lock_dialog(db, user_id, dialog_id)
     await db.execute("""
         UPDATE requests SET state = 'failed', finished_at = now()
         WHERE dialog_id = %s AND state = 'running'
     """, (dialog_id,))
     previous = await one(db, """
         SELECT r.request_id, r.state, u.content AS query, a.content AS answer,
-               r.sources, r.trace_id, t.details AS trace
+               r.sources, r.trace_id, t.details AS trace, r.proposal
         FROM requests r JOIN messages u ON u.request_id = r.request_id AND u.role = 'user'
         LEFT JOIN messages a ON a.request_id = r.request_id AND a.role = 'assistant'
         LEFT JOIN retrieval_traces t ON t.trace_id = r.trace_id
@@ -131,7 +167,7 @@ async def check_epoch(db, user_id: str, epoch: int):
         raise HTTPException(409, "Memory changed during the request")
 
 
-async def finish(db, user_id, request, trace, answer, sources):
+async def finish(db, user_id, request, trace, answer, sources, proposal):
     async with db.transaction():
         await check_epoch(db, user_id, request["memory_epoch"])
         saved = await one(db, "INSERT INTO retrieval_traces (details) VALUES (%s) RETURNING trace_id",
@@ -139,39 +175,51 @@ async def finish(db, user_id, request, trace, answer, sources):
         request_id = request["request_id"]
         await db.execute("INSERT INTO messages (request_id, role, content) VALUES (%s, 'assistant', %s)",
                          (request_id, answer))
+        if proposal:
+            await db.execute("""
+                UPDATE requests SET proposal_state = 'replaced' WHERE proposal_state = 'pending'
+                AND dialog_id = (SELECT dialog_id FROM requests WHERE request_id = %s)
+            """, (request_id,))
         await db.execute("""
-            UPDATE requests SET state = 'completed', finished_at = now(), trace_id = %s, sources = %s
+            UPDATE requests SET state = 'completed', finished_at = now(), trace_id = %s, sources = %s,
+                                proposal = %s, proposal_state = %s
             WHERE request_id = %s
-        """, (saved["trace_id"], Jsonb(sources), request_id))
+        """, (saved["trace_id"], Jsonb(sources), Jsonb(proposal) if proposal else None,
+              "pending" if proposal else None, request_id))
     return {"request_id": request_id, "state": "completed", "answer": answer,
-            "sources": sources, "trace": trace, **saved}
+            "sources": sources, "trace": trace, "proposal": proposal, **saved}
 
 
 async def send(db, scenario, user_id: str, dialog_id: UUID, key: str, query: str,
-               embeddings: ModelAPI, chat: ModelAPI):
-    config = fingerprint([CONFIG, SETTINGS, embeddings.endpoint.model, chat.endpoint.model])
+               embeddings: ModelAPI, chat: ModelAPI, client):
+    config = fingerprint([CONFIG, SETTINGS, tools.CONFIG, tools.FUNCTIONS,
+                          embeddings.endpoint.model, chat.endpoint.model])
     request = await begin(db, user_id, dialog_id, key, query, config)
     if request["state"] == "completed":
         return request
     try:
-        vector, = await embeddings.embed([query])
-        passages, trace = await rag.search_knowledge(query, user_id, embeddings, scenario, vector=vector)
+        trace = {"hits": []}
         turns, turn_ids = await recent_turns(db, dialog_id, request["memory_epoch"])
-        hits, trace["memory"] = await memory.search(db, user_id, vector, embeddings.endpoint)
+        hits, trace["memory"], vector = await memory.search(db, user_id, query, embeddings)
         facts = select_facts(hits, trace["memory"])
         trace.update(config_version=config, request_id=str(request["request_id"]),
                      history={"requests": turn_ids, "context_chars": len(rag.encode(turns))})
-        payload = {"question": query, "passages": passages, "memory": facts, "history": turns}
-        if passages or facts:
-            await check_epoch(db, user_id, request["memory_epoch"])
-            message = await rag.generate(chat, payload, CONFIG["dialog"]["prompt"],
+        payload = {"question": query, "passages": [], "memory": facts, "history": turns}
+        agent = actions.Agent(user_id, scenario, client, chat, embeddings, vector,
+                              await pending(db, dialog_id), payload, trace)
+
+        async def answer_from_context(payload, trace, hint):
+            message = await rag.generate(chat, payload, CONFIG["dialog"]["prompt"] + hint,
                                          response_format=response_format(chat.endpoint.model))
-            answer, sources, outcome = verify(message, payload, trace)
-        else:
-            answer, sources, outcome = rag.UNKNOWN, [], "empty_context"
+            return verify(message, payload, trace)
+
+        async def check_memory():
+            await check_epoch(db, user_id, request["memory_epoch"])
+
+        answer, sources, outcome = await agent.run(answer_from_context, check_memory)
         trace["outcome"] = outcome
         trace["citations"] = [{k: v for k, v in s.items() if k != "quote"} for s in sources]
-        return await finish(db, user_id, request, trace, answer, sources)
+        return await finish(db, user_id, request, trace, answer, sources, agent.proposal)
     except (Exception, asyncio.CancelledError) as exc:
         state = "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed"
         await db.execute("""

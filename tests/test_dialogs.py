@@ -29,6 +29,8 @@ class DialogTests(unittest.TestCase):
     def setUp(self):
         self.scenario = self.enterContext(isolated_scenario())
         self.embed = self.enterContext(patch.object(ModelAPI, "embed", side_effect=vectors))
+        # Isolate the dialog and memory contracts from model tool selection.
+        self.enterContext(patch("app.actions.choose", return_value={"content": "MEMORY"}))
         self.chat = self.enterContext(patch.object(ModelAPI, "chat"))
         self.chat.return_value = {"content": '{"recall":1,"answer":"","evidence":[]}'}
         seed(self.scenario, index=True)
@@ -198,7 +200,7 @@ class DialogTests(unittest.TestCase):
                 with self.assertRaises(asyncio.CancelledError):
                     await dialogs.send(
                         db, self.scenario, "alice", self.dialog, "abort", "Вопрос",
-                        ModelAPI(None, Endpoint.from_env("EMBED")), ModelAPI(None, Endpoint.from_env("LLM")),
+                        ModelAPI(None, Endpoint.from_env("EMBED")), ModelAPI(None, Endpoint.from_env("LLM")), None,
                     )
         asyncio.run(cancel())
         self.assertEqual(self.client.get(f"/dialogs/{self.dialog}/messages").json(), [])
