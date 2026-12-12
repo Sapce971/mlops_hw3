@@ -1,11 +1,13 @@
 """PostgreSQL connections and transactional migrations for one workspace."""
 
+from contextlib import asynccontextmanager
 from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
 import psycopg
 from psycopg import sql
+from psycopg.rows import dict_row
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 
@@ -14,12 +16,30 @@ def schema_name(scenario: UUID | None) -> str:
     return "nimbusdesk" if scenario is None else f"scenario_{scenario.hex}"
 
 
-def connect(scenario: UUID | None = None) -> psycopg.Connection:
+def connection_options(scenario: UUID | None) -> dict:
     # public contains the vector extension. Test connections omit the live schema.
-    return psycopg.connect(
-        options=f"-c search_path={schema_name(scenario)},public",
-        connect_timeout=5,
-    )
+    return {"options": f"-c search_path={schema_name(scenario)},public", "connect_timeout": 5}
+
+
+def connect(scenario: UUID | None = None) -> psycopg.Connection:
+    return psycopg.connect(**connection_options(scenario))
+
+
+@asynccontextmanager
+async def async_session(scenario: UUID | None = None):
+    """One short-lived session. Only explicit transactions span multiple statements."""
+    async with await psycopg.AsyncConnection.connect(
+        **connection_options(scenario), autocommit=True, row_factory=dict_row,
+    ) as db:
+        yield db
+
+
+async def one(db: psycopg.AsyncConnection, query: str, params=()):
+    return await (await db.execute(query, params)).fetchone()
+
+
+async def rows(db: psycopg.AsyncConnection, query: str, params=()):
+    return await (await db.execute(query, params)).fetchall()
 
 
 def migrate(conn: psycopg.Connection, scenario: UUID | None) -> list[str]:

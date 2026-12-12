@@ -72,8 +72,10 @@ def select_context(rows: list[dict], budget: int):
     return context, hits
 
 
-async def search_knowledge(query: str, user_id: str, embeddings: ModelAPI, scenario: UUID | None):
-    vector, = await embeddings.embed([query])
+async def search_knowledge(query: str, user_id: str, embeddings: ModelAPI, scenario: UUID | None,
+                           *, vector: list[float] | None = None):
+    if vector is None:
+        vector, = await embeddings.embed([query])
     index, rows = await asyncio.to_thread(
         nearest, scenario, user_id, vector, index_version(embeddings.endpoint),
     )
@@ -104,7 +106,13 @@ def verify_answer(message: dict, context: list[dict], hits: list[dict]):
         draft = Draft.model_validate_json(message.get("content") or "")
     except ValidationError:
         return UNKNOWN, [], "invalid_format"
-    if message.get("tool_calls") or not draft.answer or not draft.evidence:
+    if message.get("tool_calls"):
+        return UNKNOWN, [], "insufficient_evidence"
+    return verify_draft(draft, context, hits)
+
+
+def verify_draft(draft: Draft, context: list[dict], hits: list[dict]):
+    if not draft.answer or not draft.evidence:
         return UNKNOWN, [], "insufficient_evidence"
     allowed = {hit["source"]: hit for hit in hits if hit["decision"] == "included"}
     sources = []
@@ -125,18 +133,22 @@ def save_trace(scenario: UUID | None, trace: dict) -> UUID:
         ).fetchone()[0]
 
 
+async def generate(chat: ModelAPI, payload: dict, prompt: str = ANSWER["prompt"],
+                   *, response_format: dict | None = None) -> dict:
+    prompt += ANSWER["model_suffix"].get(chat.endpoint.model, "")
+    return await chat.chat(
+        [{"role": "system", "content": prompt}, {"role": "user", "content": encode(payload)}],
+        response_format=response_format or {"type": "json_object"}, max_tokens=ANSWER["max_tokens"],
+        temperature=ANSWER["temperature"],
+    )
+
+
 async def ask(query: str, user_id: str, embeddings: ModelAPI, chat: ModelAPI, scenario: UUID | None):
     context, trace = await search_knowledge(query, user_id, embeddings, scenario)
     trace["config_version"] = fingerprint(SETTINGS)
     if context:
-        prompt = ANSWER["prompt"] + ANSWER["model_suffix"].get(chat.endpoint.model, "")
         try:
-            message = await chat.chat(
-                [{"role": "system", "content": prompt},
-                 {"role": "user", "content": encode({"question": query, "passages": context})}],
-                response_format={"type": "json_object"}, max_tokens=ANSWER["max_tokens"],
-                temperature=ANSWER["temperature"],
-            )
+            message = await generate(chat, {"question": query, "passages": context})
         except (httpx.HTTPError, ModelResponseError):
             await asyncio.to_thread(save_trace, scenario, dict(trace, outcome="generation_error"))
             raise

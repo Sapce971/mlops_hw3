@@ -1,4 +1,4 @@
-.PHONY: init build up health smoke smoke-mock smoke-rag storage-ready seed test-storage test down clean
+.PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory storage-ready seed reindex test-storage test down clean
 
 init:
 	python3 tools/init_env.py
@@ -24,10 +24,14 @@ storage-ready: build
 seed: storage-ready
 	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro agent python -m app.seed
 
+reindex: storage-ready
+	docker compose run --rm --no-deps -T agent python -m app.memory
+
 test-storage: TEST_PATTERN = test_storage.py
 test: TEST_PATTERN = test_*.py
 smoke-rag: TEST_PATTERN = smoke_rag.py
-test-storage test smoke-rag: storage-ready
+smoke-memory: TEST_PATTERN = smoke_memory.py
+test-storage test smoke-rag smoke-memory: storage-ready
 	docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./tests:/srv/tests:ro agent \
 		python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
 
