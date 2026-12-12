@@ -6,6 +6,8 @@ import sys
 import httpx
 import psycopg
 
+from .model_api import Endpoint
+
 TIMEOUT = int(os.environ["HEALTH_TIMEOUT"])
 
 
@@ -24,13 +26,10 @@ def check_service(url, expected):
 
 
 def check_model(prefix):
-    url = os.environ[f"{prefix}_BASE_URL"].rstrip("/")
-    model = os.environ[f"{prefix}_MODEL"]
-    key = os.environ.get(f"{prefix}_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = httpx.get(f"{url}/models", headers=headers, timeout=TIMEOUT)
+    endpoint = Endpoint.from_env(prefix)
+    response = httpx.get(f"{endpoint.base_url}/models", headers=endpoint.headers, timeout=TIMEOUT)
     response.raise_for_status()
-    if not any(entry["id"] == model for entry in response.json()["data"]):
+    if not any(entry["id"] == endpoint.model for entry in response.json()["data"]):
         raise CheckFailed("Model missing from GET /models")
     return "listed by API"
 

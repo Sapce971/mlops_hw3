@@ -74,6 +74,8 @@ services:
       EMBED_MODEL: ${EMBED_MODEL:?Set EMBED_MODEL}
       EMBED_API_KEY: ${EMBED_API_KEY:-}
       HEALTH_TIMEOUT: ${HEALTH_TIMEOUT:-5}
+      MODEL_TIMEOUT: ${MODEL_TIMEOUT:-90}
+      SMOKE_MAX_TOKENS: ${SMOKE_MAX_TOKENS:-768}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
