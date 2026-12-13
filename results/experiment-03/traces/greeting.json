@@ -1,0 +1,117 @@
+{
+  "case": "greeting",
+  "input": "Здравствуйте!",
+  "trace_id": "3b97089622ab447cb89dbce202e62f00",
+  "project": "nimbusdesk-demo",
+  "live": true,
+  "metrics": {
+    "spans": [
+      {
+        "kind": "CHAIN",
+        "name": "request.begin",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 44.708,
+        "duration_ms": 11.281
+      },
+      {
+        "kind": "CHAIN",
+        "name": "response",
+        "bytes": 702,
+        "parent": null,
+        "status": "ok",
+        "send_ms": 1.616,
+        "start_ms": 56.314,
+        "duration_ms": 7777.462
+      },
+      {
+        "kind": "CHAIN",
+        "name": "history",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 56.367,
+        "duration_ms": 0.729
+      },
+      {
+        "kind": "RETRIEVER",
+        "name": "memory",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 57.102,
+        "duration_ms": 0.813
+      },
+      {
+        "kind": "LLM",
+        "name": "llm.plan",
+        "model": "qwen3:8b",
+        "parent": null,
+        "status": "ok",
+        "stream": false,
+        "attempt": 1,
+        "start_ms": 58.663,
+        "max_tokens": 1536,
+        "cost_reason": "local_model",
+        "duration_ms": 7739.544,
+        "input_bytes": 5600,
+        "provider_ms": 7738.979,
+        "temperature": 0,
+        "input_tokens": 1092,
+        "usage_source": "provider",
+        "output_tokens": 152,
+        "prompt_version": "0d2336b4bf586595",
+        "response_format": null,
+        "first_fragment_ms": null
+      },
+      {
+        "kind": "CHAIN",
+        "name": "persist",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 7801.327,
+        "duration_ms": 21.983
+      }
+    ],
+    "state": "completed",
+    "reason": null,
+    "context": {
+      "plans": [],
+      "sizes": [],
+      "config": "bb44686aa5fdf8c2",
+      "limits": {
+        "retries": 2,
+        "parallel": 8,
+        "llm_calls": 5,
+        "input_bytes": 100000,
+        "output_tokens": 7168,
+        "embedding_calls": 4,
+        "deadline_seconds": 180,
+        "retry_delay_seconds": 0.15
+      },
+      "memory": [],
+      "topics": [
+        "greeting"
+      ],
+      "history": [],
+      "citations": [],
+      "has_pending": false
+    },
+    "outcome": "greeting",
+    "retries": 0,
+    "cost_usd": null,
+    "other_ms": 94.874,
+    "llm_calls": 1,
+    "operation": "agent.messages.stream",
+    "duration_ms": 7833.853,
+    "http_status": 200,
+    "input_bytes": 5600,
+    "first_text_ms": 7801.005,
+    "usage_complete": true,
+    "embedding_calls": 0,
+    "llm_input_tokens": 1092,
+    "llm_output_tokens": 152,
+    "model_provider_ms": 7738.979,
+    "reserved_output_tokens": 1536
+  },
+  "answer": "Здравствуйте! Чем помочь с NimbusDesk?",
+  "phoenix_span_count": 7
+}

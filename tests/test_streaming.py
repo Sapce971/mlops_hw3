@@ -205,6 +205,9 @@ class StreamingTests(AgentFixture):
         self.assertGreater(row["first_text_ms"], 0)
         self.assertEqual(self.get("/messages"), [])
         self.assertEqual(self.stream().status_code, 409)
-        self.chat.side_effect = [{"content": "GREETING"}]
-        self.assertEqual(self.stream(key="fresh").status_code, 200)
+        self.chat.side_effect = [invoke(call("get_account", account_only=True))]
+        fresh = list(frames(self.stream(query="Какой тариф у нас?", key="fresh").raise_for_status().text))
+        self.assertIn("Team", answer(fresh))
+        self.assertEqual(fresh[-1][1], "done")
+        self.assertEqual(json.loads(self.chat.await_args.args[0][1]["content"])["history"], [])
         self.assertEqual(len(self.get("/messages")), 2)

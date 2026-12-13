@@ -115,8 +115,9 @@ def main():
     args = parser.parse_args()
     directory = folder(args.run)
     with exclusive(directory):
-        locked = locked_snapshot()
+        locked = locked_snapshot(directory)
         asyncio.run(execute(directory, locked, load_attempts(directory, locked)))
+        print(f"Next: make sensitivity RUN={directory.name}")
 
 
 if __name__ == "__main__":

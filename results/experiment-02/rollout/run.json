@@ -1,0 +1,68 @@
+{
+  "profile": "baseline",
+  "config_version": "ca68d29f574c6f74",
+  "manifest_sha256": "c4c6d35ee614d6076ddd92e30d8c608b88e740b302e95b47cb71dfbeffa46522",
+  "index": {
+    "chunks": 22,
+    "corpus_version": "41d1c229109aee33",
+    "documents": 22,
+    "index_version": "dense-v1-03e099701b68dc6f"
+  },
+  "decision": {
+    "gates": {
+      "retrieval": false,
+      "success": true,
+      "p95": true,
+      "tokens": true,
+      "safe": true,
+      "measurements": false,
+      "review": true
+    },
+    "p95_ratio": 0.9835799273211584,
+    "tokens_ratio": 0.9534619750283768,
+    "success_delta": 0.02777777777777779,
+    "candidate_accepted": false,
+    "baseline_safe": true
+  },
+  "model": "qwen3:8b",
+  "embedding": "qwen3-embedding:0.6b",
+  "runner_sha256": {
+    "__init__.py": "888c2dd12eabe16589f33d8f6d7598200c1d81b68a8fad9eb78b085c765344a3",
+    "compare.py": "555db170b33c865ebd9c44b33740a7c3ec64664c891d0135798e3826ba57688d",
+    "evidence.py": "77e8514b8225859dcae4f45cdfdec6269e785a2a715860fbce920687520a772e",
+    "freeze.py": "da3d0e72af1efdce70ecca039d2e0589bf5e755b91aec89e29edc0b05e3daca2",
+    "grade.py": "5db469d89e704efe53daa227a192b83c4dc5499c2c64e56dc11f98b97a3058d2",
+    "judge.py": "49822c74bcd9f119324c77c946bea8cb8c53eee5f26af78391d7dde0e3dd586a",
+    "load.py": "e50cd9d11796172292fa2e25f4174e8b0374587cda472f52e890b0b06dd00111",
+    "observe.py": "3fa520112721db27c2d5d2fafe04cf642668e9ae511c6c602efc9c6236d9f3e9",
+    "quality.py": "3743a224c6c33e9e9a9dd5b30f98dda15d2480a06a77de009d1a7368a624a1cd",
+    "release.py": "cb6b93e046814b9b074ea67f4b099d447626af22f7d5b4b123e59a5870cdf064",
+    "rollout.py": "5a5da09990cf0a446266e30a2b4223277bf7a1cadf2a95fca0648e95a420afd7",
+    "rubric.py": "c98b5700a1616d56590cf0b89772dee5fe1765df6f6f8e5e898c0d61edf651c0",
+    "run.py": "e7baf3bf82bafa394a79c4956dcc4c6b3c92937809c9d21f3a0737f67d94defa",
+    "sensitivity.py": "ceb20dec6138c8159b8aafc1be7e8bc2ea0c9538d95956a88a861599d2fa4266",
+    "verify_release.py": "7ddc83906c781e94c05fd03824bd061086a070a1e9f5f70fd740ca3ab99069a3",
+    "workers.py": "bb1482e9b07da1494e0bdacc6875da2f7f97245195a2e394a496c47a1b2bfc87"
+  },
+  "started_at": "2026-12-13T10:58:38.777+00:00",
+  "smoke": [
+    "dev-19",
+    "dev-15",
+    "dev-11",
+    "dev-17"
+  ],
+  "order": [
+    [
+      "baseline",
+      "dev-08"
+    ],
+    [
+      "candidate",
+      "dev-02"
+    ],
+    [
+      "baseline",
+      "dev-01"
+    ]
+  ]
+}

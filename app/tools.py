@@ -20,6 +20,13 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
 
+class AccountLookup(Strict):
+    account_only: bool = Field(default=False, description=(
+        "true, если пользователь спрашивает только тариф, регион или занятое место. "
+        "false, если потребуется справка о правилах или проверка сервиса."
+    ))
+
+
 class Search(Strict):
     query: str = Field(min_length=1, max_length=rag.SEARCH["query_chars"], pattern=r"^[^\x00]+$")
 
@@ -59,7 +66,7 @@ class Spec:
 
 SPECS = {
     "search_knowledge": Spec("Поиск правил и документов по содержательному вопросу.", Search, SearchResult),
-    "get_account": Spec("Текущий тариф, квота и регион своей организации.", Strict, Account),
+    "get_account": Spec("Текущий тариф, квота и регион своей организации.", AccountLookup, Account),
     "get_service_status": Spec("Текущее состояние сервиса upload, auth или search.", Service, ServiceStatus),
     "get_ticket": Spec("Прочитать доступное обращение по его номеру.", TicketLookup, Ticket),
     "create_ticket": Spec("Только подготовить или заменить черновик. Отправка требует кнопки подтверждения.",

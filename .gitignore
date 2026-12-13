@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.bootstrap.example
 .venv/
 __pycache__/
 *.py[cod]

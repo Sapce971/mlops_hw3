@@ -119,7 +119,7 @@ def main():
     parser.add_argument("--run", required=True)
     root = folder(parser.parse_args().run)
     with exclusive(root):
-        locked, meta = release_inputs()
+        locked, meta = release_inputs(root)
         run(new_directory(root, "rollout"), locked, meta)
 
 

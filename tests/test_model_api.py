@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.model_api import Endpoint, ModelAPI, ModelResponseError
+from app.model_api import Endpoint, InvalidStreamChunk, ModelAPI, ModelOutputLimit, ModelResponseError, StreamTruncated
 from app.smoke import check_chat, validate_call
 
 
@@ -26,6 +26,19 @@ def tool_message(arguments):
 
 
 class ModelContract(unittest.IsolatedAsyncioTestCase):
+    async def test_stream_failure_reasons_are_distinct_and_safe(self):
+        from app import runtime
+        for body, error in (('data: {"choices":[{"finish_reason":"length","delta":{}}]}', ModelOutputLimit),
+                            ("data: private-invalid-json", InvalidStreamChunk),
+                            ('data: {"choices":[]}', StreamTruncated)):
+            with self.subTest(error=error):
+                transport = httpx.MockTransport(lambda req: httpx.Response(200, text=body))
+                async with httpx.AsyncClient(transport=transport) as client:
+                    api = ModelAPI(client, Endpoint("http://localhost", "mock"))
+                    with self.assertRaises(error) as raised:
+                        [event async for event in api.stream([], max_tokens=4)]
+                    self.assertEqual(runtime.reason(raised.exception), error.__name__)
+
     async def test_rag_json_mode_without_tools_and_malformed_responses(self):
         def respond(request):
             body = json.loads(request.content)

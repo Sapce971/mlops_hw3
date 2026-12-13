@@ -1,5 +1,6 @@
-"""Check the running stack from the Compose network without invoking inference."""
+"""Check services and model lists. Bootstrap also requests a live grounded answer."""
 
+import argparse
 import os
 import sys
 
@@ -68,7 +69,36 @@ def check(label, probe, *args, optional=False):
     return False
 
 
+def bootstrap_models():
+    for prefix, name in (("LLM", "qwen3:8b"), ("EMBED", "qwen3-embedding:0.6b")):
+        endpoint = Endpoint.from_env(prefix)
+        if endpoint.base_url != "http://ollama:11434/v1" or endpoint.model != name:
+            sys.exit(f"Unexpected {prefix} endpoint or model. Check .env.bootstrap.")
+        yield name
+
+
+def check_answer():
+    response = httpx.post("http://agent:8000/knowledge/ask",
+                          json={"query": "Какой максимальный размер одного файла на тарифе Team?"},
+                          headers={"Authorization": "Bearer " + os.environ["TOKEN_ALICE"]}, timeout=195)
+    response.raise_for_status()
+    result = response.json()
+    if not result["answer"].strip() or not result["sources"] or result["trace"]["outcome"] != "answered":
+        raise CheckFailed("No grounded answer. Inspect the trace in Phoenix.")
+    return "answer with sources"
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--bootstrap-models", action="store_true")
+    args = parser.parse_args()
+    if args.bootstrap_models or args.probe:
+        names = list(bootstrap_models())
+        if args.bootstrap_models:
+            print(*names, sep="\n")
+            return 0
     required = [
         check("Agent", check_service, "http://agent:8000/health", "agent"),
         check("Domain API", check_service, os.environ["DOMAIN_URL"] + "/health", "domain"),
@@ -78,7 +108,11 @@ def main():
     ]
     for prefix in ("LLM", "EMBED"):
         model = os.environ[f"{prefix}_MODEL"]
-        check(f"{prefix} {model}", check_model, prefix, optional=True)
+        ok = check(f"{prefix} {model}", check_model, prefix, optional=not args.strict)
+        if args.strict:
+            required.append(ok)
+    if args.probe and all(required):
+        required.append(check("Live RAG", check_answer))
     return 0 if all(required) else 1
 
 

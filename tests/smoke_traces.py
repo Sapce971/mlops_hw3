@@ -36,9 +36,11 @@ def print_summary(label, row):
 class LiveTraces(unittest.TestCase):
     def test_traces(self):
         if EXPORT:
+            from evaluation.quality import folder
             from evaluation.release import release_inputs
 
-            _, meta = release_inputs()
+            root = folder(os.environ["DEMO_RUN"])
+            _, meta = release_inputs(root)
         self.enterContext(patch.dict(os.environ, TRACE_TEST_PROJECT=PROJECT))
         scenario = self.enterContext(isolated_scenario())
         seed(scenario, index=True)
@@ -135,11 +137,8 @@ class LiveTraces(unittest.TestCase):
             self.assertCountEqual(received[trace], [row["operation"], *(s["name"] for s in row["spans"])])
         print("Phoenix verified", len(received), "traces,", sum(map(len, received.values())), "spans")
         if EXPORT:
-            from evaluation.quality import folder
             from evaluation.release import new_directory, write_json
 
-            root = folder("step14")
-            root.mkdir(exist_ok=True)
             target = new_directory(root, "traces")
             for trace, example in examples.items():
                 if example["live"]:

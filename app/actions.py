@@ -54,7 +54,8 @@ class Agent:
     def reserve(self, name, args):
         if len(self.events) >= LIMITS["calls"]:
             raise ToolError("call_limit")
-        key = (name, rag.encode(args.model_dump()))
+        # A planning hint never changes the HTTP resource or circumvents repeat limits.
+        key = (name, "" if name == "get_account" else rag.encode(args.model_dump()))
         if self.seen.get(key, 0) >= LIMITS["identical_calls"]:
             raise ToolError("repeat_limit")
         self.seen[key] = self.seen.get(key, 0) + 1
@@ -64,7 +65,7 @@ class Agent:
 
     async def execute(self, name, args):
         if name == "get_service_status" and self.account is None:
-            await self.execute("get_account", tools.Strict())
+            await self.execute("get_account", tools.AccountLookup())
         event = self.reserve(name, args)
         if self.events_out:
             await self.events_out.emit("status", stage="tool", name=name)
@@ -123,11 +124,17 @@ class Agent:
         return feedback
 
     async def plan(self, check_memory):
-        prompt = CONFIG["planner"]["prompt"] + rag.ANSWER["model_suffix"].get(self.chat.endpoint.model, "")
+        prompt = CONFIG["planner"]["prompt"]
         pending = {k: v for k, v in (self.pending or {}).items() if k != "proposal_id"}
+        payload = {**self.payload, "pending": pending}
+        if payload["history"]:
+            # Keep the active question adjacent to the planner's decision, after the history.
+            prompt += CONFIG["planner"]["history_hint"]
+            payload["question"] = payload.pop("question")
+        prompt += rag.ANSWER["model_suffix"].get(self.chat.endpoint.model, "")
         runtime.snapshot(has_pending=bool(pending))
         messages = [{"role": "system", "content": prompt},
-                    {"role": "user", "content": rag.encode({**self.payload, "pending": pending})}]
+                    {"role": "user", "content": rag.encode(payload)}]
         self.trace.update(tools=self.events, steps=0, limits={
             k: LIMITS[k] for k in ("steps", "calls", "identical_calls")
         })
@@ -162,6 +169,8 @@ class Agent:
             # Only an account lookup can require a follow-up decision based on the plan.
             # Never let a completed read turn into a proposal by continuing the loop.
             if any(call.function.name != "get_account" for call, _ in calls):
+                return "DONE"
+            if calls[0][1].account_only:
                 return "DONE"
         raise ToolError("step_limit")
 

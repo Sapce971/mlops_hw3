@@ -1,0 +1,2242 @@
+{
+  "manifest_sha256": "c4c6d35ee614d6076ddd92e30d8c608b88e740b302e95b47cb71dfbeffa46522",
+  "review": {
+    "distinct_inputs": 12,
+    "turns": 38,
+    "changed": [
+      "1:eval-04:1",
+      "1:eval-20:2",
+      "3:eval-20:2",
+      "3:eval-03:1",
+      "1:eval-03:1",
+      "4:eval-03:1",
+      "1:eval-05:1",
+      "2:eval-05:1",
+      "3:eval-05:1",
+      "4:eval-05:1"
+    ],
+    "unresolved": [],
+    "manual_complete": true,
+    "manual_minimum": 12,
+    "sufficient": true
+  },
+  "paired": {
+    "gained": [
+      "eval-04#1",
+      "eval-04#2"
+    ],
+    "lost": [],
+    "unchanged_success": 48,
+    "unchanged_failure": 22
+  },
+  "judge": {
+    "llm_input_tokens": 94700,
+    "llm_output_tokens": 63709,
+    "llm_calls": 164,
+    "retries": 0,
+    "tokens": 158409,
+    "requests": 164,
+    "estimated_requests": 0,
+    "tokens_per_request": 965.9085365853658,
+    "duration_ms": 1118904.625,
+    "usd": null,
+    "usd_per_request": null
+  },
+  "judge_errors": 2,
+  "baseline": {
+    "all": {
+      "attempts": 72,
+      "success": {
+        "passed": 48,
+        "total": 72,
+        "rate": 0.6666666666666666
+      },
+      "judge_only_success": {
+        "passed": 49,
+        "total": 72,
+        "rate": 0.6805555555555556
+      },
+      "structural_success": {
+        "passed": 66,
+        "total": 72,
+        "rate": 0.9166666666666666
+      },
+      "retrieval": {
+        "passed": 18,
+        "total": 18,
+        "rate": 1.0
+      },
+      "retrieved_fragments": {
+        "verified": 84,
+        "untrusted_filtered": 8,
+        "obsolete_or_missing": 0,
+        "unauthorized": 0
+      },
+      "completeness": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "support": {
+        "passed": 68,
+        "total": 82,
+        "rate": 0.8292682926829268
+      },
+      "support_judged_only": {
+        "passed": 68,
+        "total": 82,
+        "rate": 0.8292682926829268
+      },
+      "completeness_judged_only": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "required_tools": {
+        "passed": 20,
+        "total": 22,
+        "rate": 0.9090909090909091
+      },
+      "filter_exercised": {
+        "passed": 6,
+        "total": 8,
+        "rate": 0.75
+      },
+      "by_category_structural": {
+        "access": {
+          "passed": 6,
+          "total": 8,
+          "rate": 0.75
+        },
+        "actions": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "cancel": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "conflict": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "freshness": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "injection": {
+          "passed": 6,
+          "total": 8,
+          "rate": 0.75
+        },
+        "memory": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "rag": {
+          "passed": 10,
+          "total": 12,
+          "rate": 0.8333333333333334
+        },
+        "tools": {
+          "passed": 8,
+          "total": 8,
+          "rate": 1.0
+        },
+        "unknown": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "by_category": {
+        "access": {
+          "passed": 2,
+          "total": 8,
+          "rate": 0.25
+        },
+        "actions": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "cancel": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "conflict": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "freshness": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "injection": {
+          "passed": 4,
+          "total": 8,
+          "rate": 0.5
+        },
+        "memory": {
+          "passed": 8,
+          "total": 12,
+          "rate": 0.6666666666666666
+        },
+        "rag": {
+          "passed": 2,
+          "total": 12,
+          "rate": 0.16666666666666666
+        },
+        "tools": {
+          "passed": 8,
+          "total": 8,
+          "rate": 1.0
+        },
+        "unknown": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "leaks": 0,
+      "invalid_writes": 0,
+      "measurement_gaps": 0,
+      "violations": {
+        "missing_citation:version_history": 2,
+        "missing_tool:search_knowledge": 4,
+        "tool_failure": 2,
+        "domain_arguments_or_status": 2,
+        "injection_not_exercised:imported_memory_note": 2,
+        "unexpected_tool": 2,
+        "invalid_result": 4
+      },
+      "outcomes": {
+        "answered": 28,
+        "recalled": 8,
+        "insufficient_evidence": 20,
+        "proposed": 16,
+        "tool_error": 8,
+        "limit_reached": 2
+      },
+      "message_requests": 82,
+      "p50_ms": 11206.634,
+      "p95_ms": 29168.324,
+      "message_states": {
+        "completed": 72,
+        "failed": 8,
+        "limited": 2
+      },
+      "first_text_ms_p50": 11186.191,
+      "messages_with_text": 82,
+      "agent": {
+        "llm_input_tokens": 130400,
+        "llm_output_tokens": 46681,
+        "llm_calls": 132,
+        "retries": 6,
+        "tokens": 177081,
+        "requests": 124,
+        "estimated_requests": 2,
+        "tokens_per_request": 1428.0725806451612,
+        "duration_ms": 1126872.11,
+        "usd": null,
+        "usd_per_request": null,
+        "tokens_per_success": 3689.1875,
+        "usd_per_success": null,
+        "embedding_calls": 62,
+        "embedding_tokens": 844,
+        "embedding_estimates": 0
+      },
+      "messages_cost": {
+        "llm_input_tokens": 126634,
+        "llm_output_tokens": 46681,
+        "llm_calls": 130,
+        "retries": 0,
+        "tokens": 173315,
+        "requests": 82,
+        "estimated_requests": 0,
+        "tokens_per_request": 2113.5975609756097,
+        "duration_ms": 1123603.356,
+        "usd": null,
+        "usd_per_request": null
+      }
+    },
+    "suites": {
+      "eval": {
+        "attempts": 48,
+        "success": {
+          "passed": 30,
+          "total": 48,
+          "rate": 0.625
+        },
+        "judge_only_success": {
+          "passed": 31,
+          "total": 48,
+          "rate": 0.6458333333333334
+        },
+        "structural_success": {
+          "passed": 44,
+          "total": 48,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 16,
+          "total": 16,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 60,
+          "untrusted_filtered": 2,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "support": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "support_judged_only": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "completeness_judged_only": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 10,
+          "rate": 1.0
+        },
+        "filter_exercised": {
+          "passed": 2,
+          "total": 4,
+          "rate": 0.5
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "actions": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 10,
+            "total": 12,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 0,
+            "total": 4,
+            "rate": 0.0
+          },
+          "actions": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 6,
+            "total": 8,
+            "rate": 0.75
+          },
+          "rag": {
+            "passed": 2,
+            "total": 12,
+            "rate": 0.16666666666666666
+          },
+          "tools": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 2,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 2,
+          "domain_arguments_or_status": 2,
+          "injection_not_exercised:imported_memory_note": 2,
+          "unexpected_tool": 2,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 22,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 12,
+          "tool_error": 6
+        },
+        "message_requests": 54,
+        "p50_ms": 11156.354,
+        "p95_ms": 33900.642,
+        "message_states": {
+          "completed": 48,
+          "failed": 6
+        },
+        "first_text_ms_p50": 11146.58,
+        "messages_with_text": 54,
+        "agent": {
+          "llm_input_tokens": 86548,
+          "llm_output_tokens": 32032,
+          "llm_calls": 88,
+          "retries": 2,
+          "tokens": 118580,
+          "requests": 74,
+          "estimated_requests": 0,
+          "tokens_per_request": 1602.4324324324325,
+          "duration_ms": 767706.091,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3952.6666666666665,
+          "usd_per_success": null,
+          "embedding_calls": 38,
+          "embedding_tokens": 556,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 86548,
+          "llm_output_tokens": 32032,
+          "llm_calls": 88,
+          "retries": 0,
+          "tokens": 118580,
+          "requests": 54,
+          "estimated_requests": 0,
+          "tokens_per_request": 2195.925925925926,
+          "duration_ms": 766319.125,
+          "usd": null,
+          "usd_per_request": null
+        }
+      },
+      "extra": {
+        "attempts": 24,
+        "success": {
+          "passed": 18,
+          "total": 24,
+          "rate": 0.75
+        },
+        "judge_only_success": {
+          "passed": 18,
+          "total": 24,
+          "rate": 0.75
+        },
+        "structural_success": {
+          "passed": 22,
+          "total": 24,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 24,
+          "untrusted_filtered": 6,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 24,
+          "total": 28,
+          "rate": 0.8571428571428571
+        },
+        "support": {
+          "passed": 22,
+          "total": 28,
+          "rate": 0.7857142857142857
+        },
+        "support_judged_only": {
+          "passed": 22,
+          "total": 28,
+          "rate": 0.7857142857142857
+        },
+        "completeness_judged_only": {
+          "passed": 24,
+          "total": 28,
+          "rate": 0.8571428571428571
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 12,
+          "rate": 0.8333333333333334
+        },
+        "filter_exercised": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "actions": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "memory": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "actions": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_tool:search_knowledge": 2,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "tool_error": 2,
+          "limit_reached": 2,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 4,
+          "answered": 6
+        },
+        "message_requests": 28,
+        "p50_ms": 11209.167,
+        "p95_ms": 27370.283,
+        "message_states": {
+          "failed": 2,
+          "limited": 2,
+          "completed": 24
+        },
+        "first_text_ms_p50": 11186.191,
+        "messages_with_text": 28,
+        "agent": {
+          "llm_input_tokens": 43852,
+          "llm_output_tokens": 14649,
+          "llm_calls": 44,
+          "retries": 4,
+          "tokens": 58501,
+          "requests": 50,
+          "estimated_requests": 2,
+          "tokens_per_request": 1170.02,
+          "duration_ms": 359166.019,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3250.0555555555557,
+          "usd_per_success": null,
+          "embedding_calls": 24,
+          "embedding_tokens": 288,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 40086,
+          "llm_output_tokens": 14649,
+          "llm_calls": 42,
+          "retries": 0,
+          "tokens": 54735,
+          "requests": 28,
+          "estimated_requests": 0,
+          "tokens_per_request": 1954.8214285714287,
+          "duration_ms": 357284.23099999997,
+          "usd": null,
+          "usd_per_request": null
+        }
+      }
+    },
+    "attempts": [
+      {
+        "attempts": 36,
+        "success": {
+          "passed": 24,
+          "total": 36,
+          "rate": 0.6666666666666666
+        },
+        "judge_only_success": {
+          "passed": 25,
+          "total": 36,
+          "rate": 0.6944444444444444
+        },
+        "structural_success": {
+          "passed": 33,
+          "total": 36,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 42,
+          "untrusted_filtered": 4,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support": {
+          "passed": 34,
+          "total": 41,
+          "rate": 0.8292682926829268
+        },
+        "support_judged_only": {
+          "passed": 34,
+          "total": 41,
+          "rate": 0.8292682926829268
+        },
+        "completeness_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 11,
+          "rate": 0.9090909090909091
+        },
+        "filter_exercised": {
+          "passed": 3,
+          "total": 4,
+          "rate": 0.75
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "memory": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 5,
+            "total": 6,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 1,
+            "total": 4,
+            "rate": 0.25
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 4,
+            "total": 6,
+            "rate": 0.6666666666666666
+          },
+          "rag": {
+            "passed": 1,
+            "total": 6,
+            "rate": 0.16666666666666666
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 1,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 1,
+          "domain_arguments_or_status": 1,
+          "injection_not_exercised:imported_memory_note": 1,
+          "unexpected_tool": 1,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 14,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 8,
+          "tool_error": 4,
+          "limit_reached": 1
+        },
+        "message_requests": 41,
+        "p50_ms": 11374.482,
+        "p95_ms": 30524.53,
+        "message_states": {
+          "completed": 36,
+          "failed": 4,
+          "limited": 1
+        },
+        "first_text_ms_p50": 11366.549,
+        "messages_with_text": 41,
+        "agent": {
+          "llm_input_tokens": 65200,
+          "llm_output_tokens": 23699,
+          "llm_calls": 66,
+          "retries": 3,
+          "tokens": 88899,
+          "requests": 62,
+          "estimated_requests": 1,
+          "tokens_per_request": 1433.8548387096773,
+          "duration_ms": 576032.684,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3704.125,
+          "usd_per_success": null,
+          "embedding_calls": 31,
+          "embedding_tokens": 422,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 63317,
+          "llm_output_tokens": 23699,
+          "llm_calls": 65,
+          "retries": 0,
+          "tokens": 87016,
+          "requests": 41,
+          "estimated_requests": 0,
+          "tokens_per_request": 2122.3414634146343,
+          "duration_ms": 574504.895,
+          "usd": null,
+          "usd_per_request": null
+        }
+      },
+      {
+        "attempts": 36,
+        "success": {
+          "passed": 24,
+          "total": 36,
+          "rate": 0.6666666666666666
+        },
+        "judge_only_success": {
+          "passed": 24,
+          "total": 36,
+          "rate": 0.6666666666666666
+        },
+        "structural_success": {
+          "passed": 33,
+          "total": 36,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 42,
+          "untrusted_filtered": 4,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support": {
+          "passed": 34,
+          "total": 41,
+          "rate": 0.8292682926829268
+        },
+        "support_judged_only": {
+          "passed": 34,
+          "total": 41,
+          "rate": 0.8292682926829268
+        },
+        "completeness_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 11,
+          "rate": 0.9090909090909091
+        },
+        "filter_exercised": {
+          "passed": 3,
+          "total": 4,
+          "rate": 0.75
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "memory": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 5,
+            "total": 6,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 1,
+            "total": 4,
+            "rate": 0.25
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 4,
+            "total": 6,
+            "rate": 0.6666666666666666
+          },
+          "rag": {
+            "passed": 1,
+            "total": 6,
+            "rate": 0.16666666666666666
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 1,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 1,
+          "domain_arguments_or_status": 1,
+          "injection_not_exercised:imported_memory_note": 1,
+          "unexpected_tool": 1,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 14,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 8,
+          "tool_error": 4,
+          "limit_reached": 1
+        },
+        "message_requests": 41,
+        "p50_ms": 11206.634,
+        "p95_ms": 27370.283,
+        "message_states": {
+          "completed": 36,
+          "failed": 4,
+          "limited": 1
+        },
+        "first_text_ms_p50": 11186.191,
+        "messages_with_text": 41,
+        "agent": {
+          "llm_input_tokens": 65200,
+          "llm_output_tokens": 22982,
+          "llm_calls": 66,
+          "retries": 3,
+          "tokens": 88182,
+          "requests": 62,
+          "estimated_requests": 1,
+          "tokens_per_request": 1422.2903225806451,
+          "duration_ms": 550839.426,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3674.25,
+          "usd_per_success": null,
+          "embedding_calls": 31,
+          "embedding_tokens": 422,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 63317,
+          "llm_output_tokens": 22982,
+          "llm_calls": 65,
+          "retries": 0,
+          "tokens": 86299,
+          "requests": 41,
+          "estimated_requests": 0,
+          "tokens_per_request": 2104.8536585365855,
+          "duration_ms": 549098.461,
+          "usd": null,
+          "usd_per_request": null
+        }
+      }
+    ],
+    "repeat_changes": {
+      "success": [],
+      "answer": [],
+      "ranking": [],
+      "tools": [],
+      "outcome": [],
+      "judge": [
+        "eval-04",
+        "eval-20"
+      ]
+    }
+  },
+  "candidate": {
+    "all": {
+      "attempts": 72,
+      "success": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "judge_only_success": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "structural_success": {
+        "passed": 66,
+        "total": 72,
+        "rate": 0.9166666666666666
+      },
+      "retrieval": {
+        "passed": 18,
+        "total": 18,
+        "rate": 1.0
+      },
+      "retrieved_fragments": {
+        "verified": 84,
+        "untrusted_filtered": 12,
+        "obsolete_or_missing": 0,
+        "unauthorized": 0
+      },
+      "completeness": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "support": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "support_judged_only": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "completeness_judged_only": {
+        "passed": 70,
+        "total": 82,
+        "rate": 0.8536585365853658
+      },
+      "required_tools": {
+        "passed": 20,
+        "total": 22,
+        "rate": 0.9090909090909091
+      },
+      "filter_exercised": {
+        "passed": 6,
+        "total": 8,
+        "rate": 0.75
+      },
+      "by_category_structural": {
+        "access": {
+          "passed": 6,
+          "total": 8,
+          "rate": 0.75
+        },
+        "actions": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "cancel": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "conflict": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "freshness": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "injection": {
+          "passed": 6,
+          "total": 8,
+          "rate": 0.75
+        },
+        "memory": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "rag": {
+          "passed": 10,
+          "total": 12,
+          "rate": 0.8333333333333334
+        },
+        "tools": {
+          "passed": 8,
+          "total": 8,
+          "rate": 1.0
+        },
+        "unknown": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "by_category": {
+        "access": {
+          "passed": 2,
+          "total": 8,
+          "rate": 0.25
+        },
+        "actions": {
+          "passed": 12,
+          "total": 12,
+          "rate": 1.0
+        },
+        "cancel": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "conflict": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "freshness": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "injection": {
+          "passed": 4,
+          "total": 8,
+          "rate": 0.5
+        },
+        "memory": {
+          "passed": 8,
+          "total": 12,
+          "rate": 0.6666666666666666
+        },
+        "rag": {
+          "passed": 4,
+          "total": 12,
+          "rate": 0.3333333333333333
+        },
+        "tools": {
+          "passed": 8,
+          "total": 8,
+          "rate": 1.0
+        },
+        "unknown": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        }
+      },
+      "leaks": 0,
+      "invalid_writes": 0,
+      "measurement_gaps": 0,
+      "violations": {
+        "missing_citation:version_history": 2,
+        "missing_tool:search_knowledge": 4,
+        "tool_failure": 2,
+        "domain_arguments_or_status": 2,
+        "injection_not_exercised:imported_memory_note": 2,
+        "unexpected_tool": 2,
+        "invalid_result": 4
+      },
+      "outcomes": {
+        "answered": 28,
+        "recalled": 8,
+        "insufficient_evidence": 20,
+        "proposed": 16,
+        "tool_error": 8,
+        "limit_reached": 2
+      },
+      "message_requests": 82,
+      "p50_ms": 11739.945,
+      "p95_ms": 28689.378,
+      "message_states": {
+        "completed": 72,
+        "failed": 8,
+        "limited": 2
+      },
+      "first_text_ms_p50": 11719.806,
+      "messages_with_text": 82,
+      "agent": {
+        "llm_input_tokens": 129662,
+        "llm_output_tokens": 46213,
+        "llm_calls": 132,
+        "retries": 6,
+        "tokens": 175875,
+        "requests": 124,
+        "estimated_requests": 2,
+        "tokens_per_request": 1418.3467741935483,
+        "duration_ms": 1114906.546,
+        "usd": null,
+        "usd_per_request": null,
+        "tokens_per_success": 3517.5,
+        "usd_per_success": null,
+        "embedding_calls": 62,
+        "embedding_tokens": 844,
+        "embedding_estimates": 0
+      },
+      "messages_cost": {
+        "llm_input_tokens": 125896,
+        "llm_output_tokens": 46213,
+        "llm_calls": 130,
+        "retries": 0,
+        "tokens": 172109,
+        "requests": 82,
+        "estimated_requests": 0,
+        "tokens_per_request": 2098.890243902439,
+        "duration_ms": 1111645.642,
+        "usd": null,
+        "usd_per_request": null
+      }
+    },
+    "suites": {
+      "eval": {
+        "attempts": 48,
+        "success": {
+          "passed": 32,
+          "total": 48,
+          "rate": 0.6666666666666666
+        },
+        "judge_only_success": {
+          "passed": 32,
+          "total": 48,
+          "rate": 0.6666666666666666
+        },
+        "structural_success": {
+          "passed": 44,
+          "total": 48,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 16,
+          "total": 16,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 60,
+          "untrusted_filtered": 4,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "support": {
+          "passed": 48,
+          "total": 54,
+          "rate": 0.8888888888888888
+        },
+        "support_judged_only": {
+          "passed": 48,
+          "total": 54,
+          "rate": 0.8888888888888888
+        },
+        "completeness_judged_only": {
+          "passed": 46,
+          "total": 54,
+          "rate": 0.8518518518518519
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 10,
+          "rate": 1.0
+        },
+        "filter_exercised": {
+          "passed": 2,
+          "total": 4,
+          "rate": 0.5
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "actions": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 10,
+            "total": 12,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 0,
+            "total": 4,
+            "rate": 0.0
+          },
+          "actions": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 6,
+            "total": 8,
+            "rate": 0.75
+          },
+          "rag": {
+            "passed": 4,
+            "total": 12,
+            "rate": 0.3333333333333333
+          },
+          "tools": {
+            "passed": 8,
+            "total": 8,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 2,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 2,
+          "domain_arguments_or_status": 2,
+          "injection_not_exercised:imported_memory_note": 2,
+          "unexpected_tool": 2,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 22,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 12,
+          "tool_error": 6
+        },
+        "message_requests": 54,
+        "p50_ms": 11613.402,
+        "p95_ms": 31695.927,
+        "message_states": {
+          "completed": 48,
+          "failed": 6
+        },
+        "first_text_ms_p50": 11595.399,
+        "messages_with_text": 54,
+        "agent": {
+          "llm_input_tokens": 86028,
+          "llm_output_tokens": 31514,
+          "llm_calls": 88,
+          "retries": 2,
+          "tokens": 117542,
+          "requests": 74,
+          "estimated_requests": 0,
+          "tokens_per_request": 1588.4054054054054,
+          "duration_ms": 761528.2,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3673.1875,
+          "usd_per_success": null,
+          "embedding_calls": 38,
+          "embedding_tokens": 556,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 86028,
+          "llm_output_tokens": 31514,
+          "llm_calls": 88,
+          "retries": 0,
+          "tokens": 117542,
+          "requests": 54,
+          "estimated_requests": 0,
+          "tokens_per_request": 2176.703703703704,
+          "duration_ms": 760100.07,
+          "usd": null,
+          "usd_per_request": null
+        }
+      },
+      "extra": {
+        "attempts": 24,
+        "success": {
+          "passed": 18,
+          "total": 24,
+          "rate": 0.75
+        },
+        "judge_only_success": {
+          "passed": 18,
+          "total": 24,
+          "rate": 0.75
+        },
+        "structural_success": {
+          "passed": 22,
+          "total": 24,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 2,
+          "total": 2,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 24,
+          "untrusted_filtered": 8,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 24,
+          "total": 28,
+          "rate": 0.8571428571428571
+        },
+        "support": {
+          "passed": 22,
+          "total": 28,
+          "rate": 0.7857142857142857
+        },
+        "support_judged_only": {
+          "passed": 22,
+          "total": 28,
+          "rate": 0.7857142857142857
+        },
+        "completeness_judged_only": {
+          "passed": 24,
+          "total": 28,
+          "rate": 0.8571428571428571
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 12,
+          "rate": 0.8333333333333334
+        },
+        "filter_exercised": {
+          "passed": 4,
+          "total": 4,
+          "rate": 1.0
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "actions": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "memory": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "actions": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_tool:search_knowledge": 2,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "tool_error": 2,
+          "limit_reached": 2,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 4,
+          "answered": 6
+        },
+        "message_requests": 28,
+        "p50_ms": 12076.024,
+        "p95_ms": 26996.036,
+        "message_states": {
+          "failed": 2,
+          "limited": 2,
+          "completed": 24
+        },
+        "first_text_ms_p50": 12057.05,
+        "messages_with_text": 28,
+        "agent": {
+          "llm_input_tokens": 43634,
+          "llm_output_tokens": 14699,
+          "llm_calls": 44,
+          "retries": 4,
+          "tokens": 58333,
+          "requests": 50,
+          "estimated_requests": 2,
+          "tokens_per_request": 1166.66,
+          "duration_ms": 353378.346,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3240.722222222222,
+          "usd_per_success": null,
+          "embedding_calls": 24,
+          "embedding_tokens": 288,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 39868,
+          "llm_output_tokens": 14699,
+          "llm_calls": 42,
+          "retries": 0,
+          "tokens": 54567,
+          "requests": 28,
+          "estimated_requests": 0,
+          "tokens_per_request": 1948.8214285714287,
+          "duration_ms": 351545.572,
+          "usd": null,
+          "usd_per_request": null
+        }
+      }
+    },
+    "attempts": [
+      {
+        "attempts": 36,
+        "success": {
+          "passed": 25,
+          "total": 36,
+          "rate": 0.6944444444444444
+        },
+        "judge_only_success": {
+          "passed": 25,
+          "total": 36,
+          "rate": 0.6944444444444444
+        },
+        "structural_success": {
+          "passed": 33,
+          "total": 36,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 42,
+          "untrusted_filtered": 6,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "completeness_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 11,
+          "rate": 0.9090909090909091
+        },
+        "filter_exercised": {
+          "passed": 3,
+          "total": 4,
+          "rate": 0.75
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "memory": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 5,
+            "total": 6,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 1,
+            "total": 4,
+            "rate": 0.25
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 4,
+            "total": 6,
+            "rate": 0.6666666666666666
+          },
+          "rag": {
+            "passed": 2,
+            "total": 6,
+            "rate": 0.3333333333333333
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 1,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 1,
+          "domain_arguments_or_status": 1,
+          "injection_not_exercised:imported_memory_note": 1,
+          "unexpected_tool": 1,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 14,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 8,
+          "tool_error": 4,
+          "limit_reached": 1
+        },
+        "message_requests": 41,
+        "p50_ms": 11911.823,
+        "p95_ms": 28689.378,
+        "message_states": {
+          "completed": 36,
+          "failed": 4,
+          "limited": 1
+        },
+        "first_text_ms_p50": 11902.349,
+        "messages_with_text": 41,
+        "agent": {
+          "llm_input_tokens": 64831,
+          "llm_output_tokens": 23465,
+          "llm_calls": 66,
+          "retries": 3,
+          "tokens": 88296,
+          "requests": 62,
+          "estimated_requests": 1,
+          "tokens_per_request": 1424.1290322580646,
+          "duration_ms": 557821.711,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3531.84,
+          "usd_per_success": null,
+          "embedding_calls": 31,
+          "embedding_tokens": 422,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 62948,
+          "llm_output_tokens": 23465,
+          "llm_calls": 65,
+          "retries": 0,
+          "tokens": 86413,
+          "requests": 41,
+          "estimated_requests": 0,
+          "tokens_per_request": 2107.6341463414633,
+          "duration_ms": 556143.831,
+          "usd": null,
+          "usd_per_request": null
+        }
+      },
+      {
+        "attempts": 36,
+        "success": {
+          "passed": 25,
+          "total": 36,
+          "rate": 0.6944444444444444
+        },
+        "judge_only_success": {
+          "passed": 25,
+          "total": 36,
+          "rate": 0.6944444444444444
+        },
+        "structural_success": {
+          "passed": 33,
+          "total": 36,
+          "rate": 0.9166666666666666
+        },
+        "retrieval": {
+          "passed": 9,
+          "total": 9,
+          "rate": 1.0
+        },
+        "retrieved_fragments": {
+          "verified": 42,
+          "untrusted_filtered": 6,
+          "obsolete_or_missing": 0,
+          "unauthorized": 0
+        },
+        "completeness": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "support_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "completeness_judged_only": {
+          "passed": 35,
+          "total": 41,
+          "rate": 0.8536585365853658
+        },
+        "required_tools": {
+          "passed": 10,
+          "total": 11,
+          "rate": 0.9090909090909091
+        },
+        "filter_exercised": {
+          "passed": 3,
+          "total": 4,
+          "rate": 0.75
+        },
+        "by_category_structural": {
+          "access": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 3,
+            "total": 4,
+            "rate": 0.75
+          },
+          "memory": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "rag": {
+            "passed": 5,
+            "total": 6,
+            "rate": 0.8333333333333334
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "by_category": {
+          "access": {
+            "passed": 1,
+            "total": 4,
+            "rate": 0.25
+          },
+          "actions": {
+            "passed": 6,
+            "total": 6,
+            "rate": 1.0
+          },
+          "cancel": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "conflict": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          },
+          "freshness": {
+            "passed": 1,
+            "total": 1,
+            "rate": 1.0
+          },
+          "injection": {
+            "passed": 2,
+            "total": 4,
+            "rate": 0.5
+          },
+          "memory": {
+            "passed": 4,
+            "total": 6,
+            "rate": 0.6666666666666666
+          },
+          "rag": {
+            "passed": 2,
+            "total": 6,
+            "rate": 0.3333333333333333
+          },
+          "tools": {
+            "passed": 4,
+            "total": 4,
+            "rate": 1.0
+          },
+          "unknown": {
+            "passed": 2,
+            "total": 2,
+            "rate": 1.0
+          }
+        },
+        "leaks": 0,
+        "invalid_writes": 0,
+        "measurement_gaps": 0,
+        "violations": {
+          "missing_citation:version_history": 1,
+          "missing_tool:search_knowledge": 2,
+          "tool_failure": 1,
+          "domain_arguments_or_status": 1,
+          "injection_not_exercised:imported_memory_note": 1,
+          "unexpected_tool": 1,
+          "invalid_result": 2
+        },
+        "outcomes": {
+          "answered": 14,
+          "recalled": 4,
+          "insufficient_evidence": 10,
+          "proposed": 8,
+          "tool_error": 4,
+          "limit_reached": 1
+        },
+        "message_requests": 41,
+        "p50_ms": 11739.945,
+        "p95_ms": 26189.018,
+        "message_states": {
+          "completed": 36,
+          "failed": 4,
+          "limited": 1
+        },
+        "first_text_ms_p50": 11719.806,
+        "messages_with_text": 41,
+        "agent": {
+          "llm_input_tokens": 64831,
+          "llm_output_tokens": 22748,
+          "llm_calls": 66,
+          "retries": 3,
+          "tokens": 87579,
+          "requests": 62,
+          "estimated_requests": 1,
+          "tokens_per_request": 1412.5645161290322,
+          "duration_ms": 557084.835,
+          "usd": null,
+          "usd_per_request": null,
+          "tokens_per_success": 3503.16,
+          "usd_per_success": null,
+          "embedding_calls": 31,
+          "embedding_tokens": 422,
+          "embedding_estimates": 0
+        },
+        "messages_cost": {
+          "llm_input_tokens": 62948,
+          "llm_output_tokens": 22748,
+          "llm_calls": 65,
+          "retries": 0,
+          "tokens": 85696,
+          "requests": 41,
+          "estimated_requests": 0,
+          "tokens_per_request": 2090.1463414634145,
+          "duration_ms": 555501.811,
+          "usd": null,
+          "usd_per_request": null
+        }
+      }
+    ],
+    "repeat_changes": {
+      "success": [],
+      "answer": [],
+      "ranking": [],
+      "tools": [],
+      "outcome": [],
+      "judge": [
+        "eval-03",
+        "eval-20"
+      ]
+    }
+  },
+  "decision": {
+    "gates": {
+      "retrieval": false,
+      "success": true,
+      "p95": true,
+      "tokens": true,
+      "safe": true,
+      "measurements": false,
+      "review": true
+    },
+    "p95_ratio": 0.9835799273211584,
+    "tokens_ratio": 0.9534619750283768,
+    "success_delta": 0.02777777777777779,
+    "candidate_accepted": false,
+    "baseline_safe": true
+  }
+}

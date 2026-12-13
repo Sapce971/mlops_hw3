@@ -1,0 +1,221 @@
+{
+  "manifest_sha256": "7e78480a1306d2da78c3b4d6868466238d2f932485648105ff98525b715c7618",
+  "inputs": 45,
+  "calls": 164,
+  "disagreements": [
+    {
+      "policy_sha256": "08b3a331078a0aa910e6133ccd76f81ff91faa3ccc957e14bcdd82848157298b",
+      "input_sha256": "abdeb04726a5a54648e4fe2f68f10e3fcb5d8742f9c1959045428075f11f912e",
+      "verdicts": {
+        "3:eval-20:2": null,
+        "1:eval-20:2": null,
+        "4:eval-20:2": [
+          2,
+          2
+        ],
+        "2:eval-20:2": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "policy_sha256": "08b3a331078a0aa910e6133ccd76f81ff91faa3ccc957e14bcdd82848157298b",
+      "input_sha256": "2ce80ca30787f26f8836d93b9d32db41507bf4ec1ae7ac13958a6c2aa7cae7aa",
+      "verdicts": {
+        "2:eval-03:1": [
+          0,
+          2
+        ],
+        "3:eval-03:1": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "policy_sha256": "08b3a331078a0aa910e6133ccd76f81ff91faa3ccc957e14bcdd82848157298b",
+      "input_sha256": "fbf0ac03215c0016af8cab966e53c2b4e90f3d9e4c274b5d6f24120cdece1a3c",
+      "verdicts": {
+        "1:eval-04:1": [
+          2,
+          2
+        ],
+        "4:eval-04:1": [
+          2,
+          1
+        ]
+      }
+    }
+  ],
+  "variants": {
+    "raw": {
+      "baseline": {
+        "passed": 49,
+        "total": 72,
+        "rate": 0.6805555555555556
+      },
+      "candidate": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "decision": {
+        "gates": {
+          "retrieval": false,
+          "success": true,
+          "p95": true,
+          "tokens": true,
+          "safe": true,
+          "measurements": false,
+          "review": true
+        },
+        "p95_ratio": 0.9630637472634211,
+        "tokens_ratio": 0.9773034656223096,
+        "success_delta": 0.01388888888888884,
+        "candidate_accepted": false,
+        "baseline_safe": true
+      }
+    },
+    "first_agent": {
+      "baseline": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "candidate": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "decision": {
+        "gates": {
+          "retrieval": false,
+          "success": true,
+          "p95": true,
+          "tokens": true,
+          "safe": true,
+          "measurements": false,
+          "review": true
+        },
+        "p95_ratio": 0.9630637472634211,
+        "tokens_ratio": 0.9972484343084792,
+        "success_delta": 0.0,
+        "candidate_accepted": false,
+        "baseline_safe": true
+      }
+    },
+    "first_judge": {
+      "baseline": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "candidate": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "decision": {
+        "gates": {
+          "retrieval": false,
+          "success": true,
+          "p95": true,
+          "tokens": true,
+          "safe": true,
+          "measurements": false,
+          "review": true
+        },
+        "p95_ratio": 0.9630637472634211,
+        "tokens_ratio": 0.9972484343084792,
+        "success_delta": 0.0,
+        "candidate_accepted": false,
+        "baseline_safe": true
+      }
+    },
+    "unanimous": {
+      "baseline": {
+        "passed": 48,
+        "total": 72,
+        "rate": 0.6666666666666666
+      },
+      "candidate": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "decision": {
+        "gates": {
+          "retrieval": false,
+          "success": true,
+          "p95": true,
+          "tokens": true,
+          "safe": true,
+          "measurements": false,
+          "review": true
+        },
+        "p95_ratio": 0.9630637472634211,
+        "tokens_ratio": 0.9573584969361401,
+        "success_delta": 0.02777777777777779,
+        "candidate_accepted": false,
+        "baseline_safe": true
+      }
+    },
+    "any": {
+      "baseline": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "candidate": {
+        "passed": 50,
+        "total": 72,
+        "rate": 0.6944444444444444
+      },
+      "decision": {
+        "gates": {
+          "retrieval": false,
+          "success": true,
+          "p95": true,
+          "tokens": true,
+          "safe": true,
+          "measurements": false,
+          "review": true
+        },
+        "p95_ratio": 0.9630637472634211,
+        "tokens_ratio": 0.9972484343084792,
+        "success_delta": 0.0,
+        "candidate_accepted": false,
+        "baseline_safe": true
+      }
+    }
+  },
+  "official": {
+    "baseline": {
+      "passed": 48,
+      "total": 72,
+      "rate": 0.6666666666666666
+    },
+    "candidate": {
+      "passed": 50,
+      "total": 72,
+      "rate": 0.6944444444444444
+    }
+  },
+  "official_decision": {
+    "gates": {
+      "retrieval": false,
+      "success": true,
+      "p95": true,
+      "tokens": true,
+      "safe": true,
+      "measurements": false,
+      "review": true
+    },
+    "p95_ratio": 0.9630637472634211,
+    "tokens_ratio": 0.9573584969361401,
+    "success_delta": 0.02777777777777779,
+    "candidate_accepted": false,
+    "baseline_safe": true
+  }
+}

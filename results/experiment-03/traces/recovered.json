@@ -1,0 +1,149 @@
+{
+  "case": "recovered",
+  "input": "Привет",
+  "trace_id": "f7de655575a344a999c127fcb11acc5a",
+  "project": "nimbusdesk-demo",
+  "live": false,
+  "metrics": {
+    "spans": [
+      {
+        "kind": "CHAIN",
+        "name": "request.begin",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 22.636,
+        "duration_ms": 13.579
+      },
+      {
+        "kind": "CHAIN",
+        "name": "history",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 36.657,
+        "duration_ms": 1.552
+      },
+      {
+        "kind": "RETRIEVER",
+        "name": "memory",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 38.219,
+        "duration_ms": 2.039
+      },
+      {
+        "kind": "LLM",
+        "name": "llm.plan",
+        "error": "http_429",
+        "model": "fixture",
+        "parent": null,
+        "status": "error",
+        "stream": false,
+        "attempt": 1,
+        "start_ms": 41.637,
+        "max_tokens": 1536,
+        "cost_reason": "local_model",
+        "duration_ms": 0.956,
+        "input_bytes": 5577,
+        "provider_ms": 0.86,
+        "temperature": 0,
+        "input_tokens": 1859,
+        "usage_source": "estimated_bytes_div_3",
+        "output_tokens": 0,
+        "prompt_version": "93b33963f112a658",
+        "response_format": null,
+        "first_fragment_ms": null
+      },
+      {
+        "kind": "CHAIN",
+        "name": "retry.wait",
+        "cause": "http_429",
+        "parent": null,
+        "status": "ok",
+        "delay_s": 0.15,
+        "start_ms": 42.631,
+        "duration_ms": 154.592
+      },
+      {
+        "kind": "LLM",
+        "name": "llm.plan",
+        "model": "fixture",
+        "parent": null,
+        "status": "ok",
+        "stream": false,
+        "attempt": 2,
+        "start_ms": 197.805,
+        "max_tokens": 1536,
+        "cost_reason": "local_model",
+        "duration_ms": 0.561,
+        "input_bytes": 5577,
+        "provider_ms": 0.497,
+        "temperature": 0,
+        "input_tokens": 40,
+        "usage_source": "provider",
+        "output_tokens": 2,
+        "prompt_version": "93b33963f112a658",
+        "response_format": null,
+        "first_fragment_ms": null
+      },
+      {
+        "kind": "CHAIN",
+        "name": "persist",
+        "parent": null,
+        "status": "ok",
+        "start_ms": 198.402,
+        "duration_ms": 6.67
+      },
+      {
+        "kind": "CHAIN",
+        "name": "response",
+        "bytes": 650,
+        "parent": null,
+        "status": "ok",
+        "send_ms": 0.008,
+        "start_ms": 205.769,
+        "duration_ms": 0.05
+      }
+    ],
+    "state": "completed",
+    "reason": null,
+    "context": {
+      "plans": [],
+      "sizes": [],
+      "config": "def7a54e8cfbdced",
+      "limits": {
+        "retries": 2,
+        "parallel": 8,
+        "llm_calls": 5,
+        "input_bytes": 100000,
+        "output_tokens": 7168,
+        "embedding_calls": 4,
+        "deadline_seconds": 180,
+        "retry_delay_seconds": 0.15
+      },
+      "memory": [],
+      "topics": [
+        "greeting"
+      ],
+      "history": [],
+      "citations": [],
+      "has_pending": false
+    },
+    "outcome": "greeting",
+    "retries": 1,
+    "cost_usd": null,
+    "other_ms": 204.486,
+    "llm_calls": 2,
+    "operation": "agent.messages",
+    "duration_ms": 205.843,
+    "http_status": 200,
+    "input_bytes": 11154,
+    "first_text_ms": 205.782,
+    "usage_complete": false,
+    "embedding_calls": 0,
+    "llm_input_tokens": 1899,
+    "llm_output_tokens": 2,
+    "model_provider_ms": 1.357,
+    "reserved_output_tokens": 3072
+  },
+  "phoenix_span_count": 9
+}

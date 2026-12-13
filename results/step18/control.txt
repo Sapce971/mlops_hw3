@@ -1,0 +1,6 @@
+Наблюдения до исправления, версия 75d5251, baseline, qwen3:8b
+Выполнен evaluation.run.run_case на двух отдельных временных схемах с индексом.
+Контроль взят из второго шага extra-12. Во втором случае выполнены оба шага.
+
+cancel False states ['failed'] errors ['stream_error', 'incomplete_message'] answer None stages [('request.begin', 'ok'), ('response', 'ok'), ('history', 'ok'), ('memory', 'ok'), ('llm.plan', 'ok'), ('tool.get_account', 'ok'), ('domain.http', 'ok'), ('llm.plan', 'ok'), ('tool.search_knowledge', 'ok'), ('embedding', 'ok'), ('knowledge.search', 'ok'), ('llm.answer', 'error'), ('persist.failure', 'ok')] reason ModelResponseError
+cancel True states ['cancelled', 'failed'] errors ['stream_error', 'incomplete_message'] answer None stages [('request.begin', 'ok'), ('response', 'ok'), ('history', 'ok'), ('memory', 'ok'), ('llm.plan', 'ok'), ('tool.get_account', 'ok'), ('domain.http', 'ok'), ('llm.plan', 'ok'), ('tool.search_knowledge', 'ok'), ('embedding', 'ok'), ('knowledge.search', 'ok'), ('llm.answer', 'error'), ('persist.failure', 'ok')] reason ModelResponseError

@@ -11,11 +11,13 @@ from unittest.mock import patch
 
 from app.knowledge import fingerprint
 from app.model_api import Endpoint, ModelAPI
+from app.runtime import Run
 from evaluation.compare import compare, costs, decision, fraction, percentile, reviews_for, score_trial
 from evaluation.freeze import snapshot
 from evaluation.judge import jobs, judge_one, review_inputs, validate_verdict, validated
 from evaluation.quality import cases_for, folder, load_attempts, schedule
 from evaluation.rubric import Rubric, digest
+from evaluation.sensitivity import analyze
 
 
 class QualityTests(unittest.TestCase):
@@ -34,24 +36,23 @@ class QualityTests(unittest.TestCase):
                                                      (3, "candidate", 2), (4, "baseline", 2)])
         stub = self.directory / "manifest.json"
         stub.write_bytes(b"test")
-        with patch("evaluation.quality.MANIFEST", stub):
-            rows = [{"case_id": c["case_id"], "block": 1, "attempt": 1, "profile": "baseline",
-                     "case_hash": fingerprint(c), "config_version": self.locked["config_versions"]["baseline"],
-                     "category": c["category"], "model": "qwen3:8b", "embedding": "qwen3-embedding:0.6b",
-                     "method": "dense", "top_k": 3,
-                     "generation": {"planner_temperature": 0, "answer_temperature": 0, "seed": None},
-                     "manifest_sha256": sha256(b"test").hexdigest(), "workspace": str(i)}
-                    for i, c in enumerate(cases[:2])]
-            self.path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-            self.assertEqual(load_attempts(self.directory, self.locked, complete=False), rows)
-            with self.assertRaisesRegex(ValueError, "144"):
-                load_attempts(self.directory, self.locked)
-            for field in ("workspace", "case_id", "manifest_sha256", "config_version", "profile",
-                          "method", "generation", "model", "embedding", "top_k"):
-                with self.subTest(field=field), self.assertRaises(ValueError):
-                    changed = dict(rows[1], **{field: "0"})
-                    self.path.write_text(json.dumps(rows[0]) + "\n" + json.dumps(changed) + "\n")
-                    load_attempts(self.directory, self.locked, complete=False)
+        rows = [{"case_id": c["case_id"], "block": 1, "attempt": 1, "profile": "baseline",
+                 "case_hash": fingerprint(c), "config_version": self.locked["config_versions"]["baseline"],
+                 "category": c["category"], "model": "qwen3:8b", "embedding": "qwen3-embedding:0.6b",
+                 "method": "dense", "top_k": 3,
+                 "generation": {"planner_temperature": 0, "answer_temperature": 0, "seed": None},
+                 "manifest_sha256": sha256(b"test").hexdigest(), "workspace": str(i)}
+                for i, c in enumerate(cases[:2])]
+        self.path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        self.assertEqual(load_attempts(self.directory, self.locked, complete=False), rows)
+        with self.assertRaisesRegex(ValueError, "144"):
+            load_attempts(self.directory, self.locked)
+        for field in ("workspace", "case_id", "manifest_sha256", "config_version", "profile",
+                      "method", "generation", "model", "embedding", "top_k"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                changed = dict(rows[1], **{field: "0"})
+                self.path.write_text(json.dumps(rows[0]) + "\n" + json.dumps(changed) + "\n")
+                load_attempts(self.directory, self.locked, complete=False)
         with self.assertRaises(ValueError):
             folder("../results")
 
@@ -140,6 +141,27 @@ class QualityTests(unittest.TestCase):
             reviews_for([dict(confirmed, input_sha256=digest("other"))], judgments, 1)
         with self.assertRaises(ValueError):
             validated(self.path, list(reversed(tasks)))
+
+    def test_sensitivity_orders_and_structural_failures(self):
+        rows, verdicts = [], []
+        for b, profile, attempt in schedule(self.locked):
+            row = dict(self.turn(), block=b, profile=profile, attempt=attempt, manifest_sha256="fixture")
+            step = row["steps"][0]
+            step.update(metrics=Run("agent.messages.stream").result(200),
+                        http=[dict(path="/account", method="GET", status=200, same_actor=True)],
+                        tools=[dict(name="get_account", status="ok")], timings=[dict(name="tool.get_account")])
+            if b == 4:
+                step["errors"].append("forbidden_content")
+            rows.append(row)
+            verdicts.append(dict(turn=f"{b}:eval-07:1", policy_sha256="p", input_sha256="a",
+                                 verdict=dict(completeness=2, support=2 if b == 1 else 1, reason="test"),
+                                 metrics=Run("judge").result(200)))
+        result = analyze(self.locked, rows, verdicts[::-1], [])
+        self.assertEqual(len(result["disagreements"]), 1)
+        for rule, expected in (("raw", [1, 0]), ("first_agent", [1, 2]), ("first_judge", [0, 0]),
+                               ("unanimous", [0, 0]), ("any", [1, 2])):
+            values = result["variants"][rule]
+            self.assertEqual([values[p]["passed"] for p in ("baseline", "candidate")], expected)
 
     def test_nearest_rank_and_all_release_gates(self):
         self.assertEqual(percentile(list(range(1, 83)), .95), 78)

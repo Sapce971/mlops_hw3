@@ -1,0 +1,13 @@
+{
+  "finished_at": "2026-12-13T12:37:44.754+00:00",
+  "profile": "baseline",
+  "smoke": {
+    "dev-19": true,
+    "dev-15": true,
+    "dev-11": true,
+    "dev-17": true
+  },
+  "rollback_verified": true,
+  "messages": 6,
+  "passed": true
+}

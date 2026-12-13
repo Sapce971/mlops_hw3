@@ -10,7 +10,7 @@ from tempfile import mkdtemp
 from app.knowledge import PROFILE
 from app.seed import isolated_scenario, seed
 from .compare import replay
-from .quality import check_models, folder, locked_snapshot
+from .quality import check_models, locked_snapshot
 from .workers import worker
 
 
@@ -26,12 +26,13 @@ def selected_profile(decision):
     raise ValueError("Neither profile is eligible for release")
 
 
-def release_inputs():
-    locked = locked_snapshot()
-    source = folder("step12")
+def release_inputs(source):
+    locked = locked_snapshot(source)
     _, comparison = replay(source, locked)
     if comparison != json.loads((source / "comparison.json").read_text(encoding="utf-8")):
         raise ValueError("Stored comparison differs from its evidence")
+    if not comparison["review"]["sufficient"]:
+        raise ValueError("Complete the manual review and resolve judge disagreements before release")
     selected = selected_profile(comparison["decision"])
     if PROFILE != selected:
         raise ValueError(f"Release checks require CONFIG={selected}")

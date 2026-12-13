@@ -182,7 +182,7 @@ def main():
     args = parser.parse_args()
     root = folder(args.run)
     with exclusive(root):
-        locked, meta = release_inputs()
+        locked, meta = release_inputs(root)
         for level in args.concurrency:
             run_level(root, level, locked, meta)
 

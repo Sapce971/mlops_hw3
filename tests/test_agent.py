@@ -74,6 +74,20 @@ class AgentFixture(unittest.TestCase):
 
 
 class AgentTests(AgentFixture):
+    def test_planner_distinguishes_current_request_from_history(self):
+        first = self.ask(invoke(call("get_service_status", service_id="upload")),
+                         query="Сейчас есть сбой загрузки?")
+        self.assertNotIn(tools.CONFIG["planner"]["history_hint"], self.chat.await_args.args[0][0]["content"])
+        question = "Какой у нас тариф?"
+        second = self.ask(invoke(call("get_account", account_only=True)), query=question)
+        system, user = self.chat.await_args.args[0]
+        payload = json.loads(user["content"])
+        self.assertIn(tools.CONFIG["planner"]["history_hint"], system["content"])
+        self.assertEqual(payload["history"][0]["assistant"], first["answer"])
+        self.assertEqual(list(payload)[-1], "question")
+        self.assertEqual(payload["question"], question)
+        self.assertEqual([t["name"] for t in second["trace"]["tools"]], ["get_account"])
+
     def test_multi_step_account_and_search_are_grounded(self):
         account = invoke(dict(call("get_account"), index=0))
         search = invoke(call("search_knowledge", query="Размер файла Team"))
@@ -110,6 +124,16 @@ class AgentTests(AgentFixture):
         self.assertNotIn("Business", result["answer"])
         self.assertEqual(len(result["trace"]["tools"]), 1)
 
+    def test_account_only_uses_live_account_without_a_second_model_call(self):
+        with connect(self.scenario) as db:
+            db.execute("UPDATE accounts SET plan='Business' WHERE tenant_id='aurora'")
+        direct = invoke(call("get_account", account_only=True))
+        result = self.ask(direct, query="Какой пакет подключён у нас?")
+        self.assertIn("Business", result["answer"])
+        self.assertEqual(self.chat.await_count, 1)
+        self.assertEqual(result["sources"], [])
+        self.assertEqual(self.ask(invoke(call("get_account")), direct)["trace"]["stop_reason"], "repeat_limit")
+
     def test_service_region_and_ticket_ownership(self):
         result = self.ask(invoke(call("get_service_status", service_id="upload")), DONE)
         self.assertEqual([t["name"] for t in result["trace"]["tools"]], ["get_account", "get_service_status"])
@@ -131,6 +155,7 @@ class AgentTests(AgentFixture):
         with patch("app.tools.domain") as transport:
             for raw in [
                 broken, call("unknown"), call("get_account", user_id="other"),
+                call("get_account", account_only="yes"),
                 call("get_service_status", service_id="other"), call("get_ticket", ticket_id="../account"),
                 call("search_knowledge", query="test", tenant_id="other"),
                 call("create_ticket", **DRAFT, confirmed=True), call("create_ticket", proposal_id="x"),

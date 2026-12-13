@@ -1,7 +1,7 @@
 name: nimbusdesk
 
 x-app-image: &app-image
-  image: nimbusdesk-app:local
+  image: ${COMPOSE_PROJECT_NAME}-app:local
   pull_policy: never
 
 x-service-env: &service-env
@@ -95,6 +95,9 @@ services:
   ollama:
     image: ollama/ollama:0.12.3
     profiles: [ollama]
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:

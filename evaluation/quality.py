@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -17,13 +18,15 @@ import httpx
 from app.knowledge import PROFILE, fingerprint
 from app.model_api import Endpoint
 from app.seed import isolated_scenario, seed
-from .freeze import MANIFEST, ROOT, snapshot
+from .freeze import ROOT, freeze, snapshot
 from .grade import read
 from .run import run_case
 
+RESULTS = ROOT / "results"
 
-def locked_snapshot():
-    locked = json.loads(MANIFEST.read_text(encoding="utf-8"))["snapshot"]
+
+def locked_snapshot(directory):
+    locked = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))["snapshot"]
     if snapshot() != locked:
         raise ValueError("Frozen experiment does not match code, data or configuration")
     return locked
@@ -46,9 +49,11 @@ def check_models(locked, *, include_judge=True):
 
 
 def folder(run):
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", run):
-        raise ValueError("Invalid run name")
-    return ROOT / "results" / run
+    if not run or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", run):
+        raise ValueError("Specify RUN using letters, digits, hyphens or underscores")
+    if run in {"step12", "step13", "step14", "step17"}:
+        raise ValueError("Archived evidence is read-only. Use make verify-archive or a new RUN.")
+    return RESULTS / run
 
 
 @contextmanager
@@ -84,14 +89,14 @@ def schedule(locked):
         yield i, profile, order[:i].count(profile)
 
 
-def load_attempts(directory, locked, *, complete=True):
+def load_attempts(directory, locked, *, complete=True, manifest=None):
     cases = cases_for(locked)
     path = directory / "attempts.jsonl"
     rows = read(path) if path.exists() else []
     expected = [(b, p, n, c) for b, p, n in schedule(locked) for c in cases]
     if len(rows) > len(expected) or (complete and len(rows) != len(expected)):
         raise ValueError(f"Need {len(expected)} attempts, found {len(rows)}")
-    manifest_sha = sha256(MANIFEST.read_bytes()).hexdigest()
+    manifest_sha = sha256((manifest or directory / "manifest.json").read_bytes()).hexdigest()
     workspaces = set()
     for row, (b, p, n, case) in zip(rows, expected):
         config = locked["configs"][p]
@@ -115,8 +120,8 @@ def load_attempts(directory, locked, *, complete=True):
 
 def execute(directory, locked, block, number, skip):
     cases = cases_for(locked)
-    check_models(locked)
-    manifest_sha = sha256(MANIFEST.read_bytes()).hexdigest()
+    check_models(locked, include_judge=False)
+    manifest_sha = sha256((directory / "manifest.json").read_bytes()).hexdigest()
     with isolated_scenario() as template, get_context("spawn").Manager() as manager:
         publication = seed(template, index=True)["index"]
         if any(publication[k] != locked["index"][k] for k in ("corpus_version", "index_version")):
@@ -129,20 +134,39 @@ def execute(directory, locked, block, number, skip):
                 append(stream, dict(row, block=block, manifest_sha256=manifest_sha, started_at=start))
 
 
+def prepare(run):
+    if not run:
+        run = datetime.now(timezone.utc).strftime("eval-%Y%m%d-%H%M%S-") + secrets.token_hex(4)
+    directory = folder(run)
+    with exclusive(directory):
+        path = directory / "manifest.json"
+        if not path.exists() and any(directory.iterdir()):
+            raise ValueError("Cannot attach a new manifest to existing results")
+        manifest = freeze(path, snapshot())
+    print(f"RUN={run}  frozen_at={manifest['frozen_at']}", flush=True)
+    return directory, manifest["snapshot"]
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", required=True)
+    parser.add_argument("--run")
+    parser.add_argument("--freeze-only", action="store_true")
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
-    directory = folder(args.run)
-    locked = locked_snapshot()
+    if not args.run and not (args.all or args.freeze_only) and PROFILE != "baseline":
+        parser.error("Start with CONFIG=baseline or specify the previous RUN")
+    directory, locked = prepare(args.run)
+    print(f"Resume: make eval-all RUN={directory.name}", flush=True)
+    if args.freeze_only:
+        return
     size = len(cases_for(locked))
     if args.all:
         for block, profile, _ in schedule(locked):
             if len(load_attempts(directory, locked, complete=False)) < block * size:
-                subprocess.run([sys.executable, "-u", "-m", "evaluation.quality", "--run", args.run],
+                subprocess.run([sys.executable, "-u", "-m", "evaluation.quality", "--run", directory.name],
                                env=dict(os.environ, NIMBUSDESK_CONFIG=profile), check=True)
         print("Complete attempts:", len(load_attempts(directory, locked)))
+        print(f"Next: make judge RUN={directory.name}")
         return
     with exclusive(directory):
         done = len(load_attempts(directory, locked, complete=False))
@@ -152,7 +176,11 @@ def main():
                     raise SystemExit(f"Next block requires CONFIG={profile}")
                 execute(directory, locked, block, number, done % size)
                 break
-        print("Saved attempts:", len(load_attempts(directory, locked, complete=False)))
+        count = len(load_attempts(directory, locked, complete=False))
+        print("Saved attempts:", count)
+        order = locked["protocol"]["experiment"]["order"]
+        cmd = f"eval CONFIG={order[count // size]}" if count < size * len(order) else "judge"
+        print(f"Next: make {cmd} RUN={directory.name}")
 
 
 if __name__ == "__main__":

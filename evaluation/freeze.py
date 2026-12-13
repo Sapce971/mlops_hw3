@@ -14,7 +14,6 @@ from app.model_api import Endpoint
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTOCOL = Path(__file__).with_name("experiment.toml")
-MANIFEST = ROOT / "results" / "experiment-11.json"
 
 
 def validate_pair(configs, protocol):
@@ -53,11 +52,12 @@ def snapshot():
     corpus = ROOT / "data" / "knowledge.jsonl"
     files.extend([corpus, ROOT / "data" / "service_state.json", ROOT / "requirements.txt", PROTOCOL])
     files.extend(p for p in (ROOT / "app").rglob("*") if p.suffix in {".py", ".sql", ".toml"})
+    files.extend(p for p in (ROOT / "evaluation").iterdir() if p.suffix in {".py", ".json"})
     hashes = {str(p.relative_to(ROOT)): sha256(p.read_bytes()).hexdigest() for p in sorted(files)}
     docs = [json.loads(s) for s in corpus.read_text(encoding="utf-8").splitlines() if s.strip()]
     active = sorted((d for d in docs if d["status"] == "current"), key=lambda d: d["document_id"])
     return {
-        "schema": 1,
+        "schema": 2,
         "protocol": protocol,
         "configs": configs,
         "config_versions": {k: knowledge.fingerprint(v) for k, v in configs.items()},
@@ -80,11 +80,3 @@ def freeze(path, payload):
         json.dump(record, stream, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False)
         stream.write("\n")
     return record
-
-
-if __name__ == "__main__":
-    manifest = freeze(MANIFEST, snapshot())
-    print("Verified", MANIFEST.relative_to(ROOT), manifest["frozen_at"])
-    for name, config in manifest["snapshot"]["configs"].items():
-        print(name, manifest["snapshot"]["config_versions"][name], config["rag"]["search"]["method"])
-    print("Only rag.search.method differs")

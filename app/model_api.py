@@ -17,6 +17,18 @@ class ModelResponseError(Exception):
     """An unusable response. Keep provider payloads out of the diagnostic."""
 
 
+class ModelOutputLimit(ModelResponseError):
+    """The provider exhausted its generation limit."""
+
+
+class StreamTruncated(ModelResponseError):
+    """The transport closed without the final SSE marker."""
+
+
+class InvalidStreamChunk(ModelResponseError):
+    """A stream event did not satisfy the provider contract."""
+
+
 @dataclass(frozen=True)
 class Endpoint:
     base_url: str
@@ -122,6 +134,8 @@ class ModelAPI:
             raise ModelResponseError("Invalid chat response") from None
         if not isinstance(message, dict):
             raise ModelResponseError("Invalid chat message")
+        if choice.get("finish_reason") == "length":
+            raise ModelOutputLimit("Chat completion truncated")
         if choice.get("finish_reason") not in ("stop", "tool_calls"):
             raise ModelResponseError("Incomplete chat completion")
         return message
@@ -191,15 +205,17 @@ class ModelAPI:
                     if "error" in chunk:
                         raise ModelResponseError("Provider error in stream")
                     for choice in chunk["choices"]:
+                        if choice.get("finish_reason") == "length":
+                            raise ModelOutputLimit("Streamed completion truncated")
                         if choice.get("finish_reason") not in (None, "stop") or choice["delta"].get("tool_calls"):
-                            raise ModelResponseError("Incomplete streamed answer")
+                            raise InvalidStreamChunk("Incomplete streamed answer")
                         text = choice["delta"].get("content")
                         if text:
                             if not isinstance(text, str):
-                                raise ModelResponseError("Invalid streamed content")
+                                raise InvalidStreamChunk("Invalid streamed content")
                             yield ChatEvent(text=text)
                     if chunk.get("usage"):
                         yield ChatEvent(usage=chunk["usage"])
                 except (ValueError, TypeError, AttributeError, KeyError) as exc:
-                    raise ModelResponseError("Invalid stream chunk") from exc
-        raise ModelResponseError("Stream ended before [DONE]")
+                    raise InvalidStreamChunk("Invalid stream chunk") from exc
+        raise StreamTruncated("Stream ended before [DONE]")

@@ -1,25 +1,31 @@
 .PHONY: init build up health smoke smoke-mock smoke-rag smoke-memory smoke-stream smoke-traces smoke-agent smoke-experiment metrics storage-ready seed reindex test-storage test dev dev-extra freeze down clean
 
 EVAL_RUN = docker compose run --rm --no-deps -T -v ./data:/srv/data:ro -v ./evaluation:/srv/evaluation:ro
-TEST_RUN = $(EVAL_RUN) -v ./tests:/srv/tests:ro agent
+TEST_RUN = $(EVAL_RUN) -v ./tests:/srv/tests:ro -v ./tools:/srv/tools:ro agent
 ATTEMPT ?= 1
 CONFIG ?= baseline
 export NIMBUSDESK_CONFIG = $(CONFIG)
-RUN ?= step12
+RUN ?=
+PUBLISHED_RUN = experiment-03
 QUALITY_RUN = $(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results agent python -u -m
 
 .DEFAULT_GOAL := init
-.PHONY: eval eval-all judge compare
+.PHONY: bootstrap bootstrap-health bootstrap-down bootstrap-clean
+bootstrap bootstrap-health bootstrap-down bootstrap-clean:
+	@python3 -u -m tools.bootstrap $@
+
+.PHONY: eval eval-all judge compare sensitivity verify-archive
 eval-all: ALL_BLOCKS = --all
 eval eval-all: storage-ready
 	$(QUALITY_RUN) evaluation.quality --run "$(RUN)" $(ALL_BLOCKS)
 
-judge compare: build
+judge compare sensitivity: RUN = $(PUBLISHED_RUN)
+judge compare sensitivity: build
 	$(QUALITY_RUN) evaluation.$@ --run "$(RUN)"
 
 .PHONY: load load-all rollout release-check verify-release
 CONCURRENCY ?= 1
-load load-all rollout verify-release: RUN = step13
+load load-all rollout verify-release demo: RUN = $(PUBLISHED_RUN)
 load-all: CONCURRENCY = 1 4 8
 load load-all: storage-ready
 	$(QUALITY_RUN) evaluation.load --run "$(RUN)" --concurrency $(CONCURRENCY)
@@ -33,13 +39,16 @@ release-check: test
 verify-release: build
 	$(EVAL_RUN) -v ./results:/srv/results:ro agent python -m evaluation.verify_release --run "$(RUN)"
 
+verify-archive: build
+	python3 tools/verify_archive.py $(if $(RUN),--run "$(RUN)")
+
 .PHONY: demo
 demo: verify-release
 	docker compose up -d --wait db phoenix
 	$(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results -v ./tests:/srv/tests:ro \
-		-e PYTHONPATH=/srv/tests -e EXPORT_DEMO_TRACES=1 agent python -m unittest -v \
+		-e PYTHONPATH=/srv/tests -e DEMO_RUN="$(RUN)" -e EXPORT_DEMO_TRACES=1 agent python -m unittest -fv \
 		smoke_traces.LiveTraces.test_traces smoke_rag.LiveRetrieval.test_corpus_update
-	$(QUALITY_RUN) evaluation.rollout --run step14
+	$(QUALITY_RUN) evaluation.rollout --run "$(RUN)"
 
 init:
 	python3 tools/init_env.py
@@ -80,9 +89,11 @@ test: TEST_PATTERN = test_*.py
 smoke-rag: TEST_PATTERN = smoke_rag.py
 smoke-memory: TEST_PATTERN = smoke_memory.py
 smoke-stream: TEST_PATTERN = smoke_stream.py
+.PHONY: smoke-recovery
+smoke-recovery: TEST_PATTERN = smoke_recovery.py
 smoke-agent: TEST_PATTERN = dev_agent.py
 smoke-experiment: TEST_PATTERN = smoke_experiment.py
-test-storage test smoke-rag smoke-memory smoke-stream smoke-agent smoke-experiment: storage-ready
+test-storage test smoke-rag smoke-memory smoke-stream smoke-agent smoke-experiment smoke-recovery: storage-ready
 	$(TEST_RUN) python -m unittest discover -s tests -p '$(TEST_PATTERN)' -v
 
 dev: SUITE = dev
@@ -97,7 +108,7 @@ dev dev-extra: storage-ready
 
 freeze: build
 	mkdir -p results
-	$(EVAL_RUN) --user "$$(id -u):$$(id -g)" -v ./results:/srv/results agent python -m evaluation.freeze
+	$(QUALITY_RUN) evaluation.quality --freeze-only --run "$(RUN)"
 
 down:
 	docker compose --profile ollama down

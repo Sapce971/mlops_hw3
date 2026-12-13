@@ -254,7 +254,12 @@ def compare(locked, rows, judgments, groups):
     rubric = Rubric()
     owners = {key(row, s): row["profile"] for row in rows for s in row.get("steps", [])}
     judges = {v["turn"]: dict(v, profile=owners[v["turn"]]) for v in judgments}
-    reviews, audit = reviews_for(groups, judges.values(), locked["protocol"]["judge"]["manual_review_min"])
+    policy = locked["protocol"]["judge"]
+    reviews, audit = reviews_for(groups, judges.values(), policy["manual_review_min"])
+    if policy.get("review_identical_together"):
+        covered = {g["input_sha256"] for g in groups}
+        if any(j["input_sha256"] in covered and t not in reviews for t, j in judges.items()):
+            raise ValueError("Include all matching turns in each manual review")
     pairs = [(r, score_trial(rubric, r, judges, reviews, locked)) for r in rows]
     summary = {"manifest_sha256": rows[0]["manifest_sha256"], "review": audit,
                "paired": paired_changes(s for _, s in pairs),
@@ -294,13 +299,19 @@ def main():
     parser.add_argument("--run", required=True)
     directory = folder(parser.parse_args().run)
     with exclusive(directory):
-        locked = locked_snapshot()
+        locked = locked_snapshot(directory)
         scores, result = replay(directory, locked)
         save(directory / "scores.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in scores))
         save(directory / "comparison.json", json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
         for p in ("baseline", "candidate"):
             print(p, result[p]["all"]["success"], result[p]["all"]["retrieval"])
         print(result["decision"])
+        if not result["review"]["sufficient"]:
+            print(f"Review missing or incomplete: make sensitivity RUN={directory.name}")
+        else:
+            profile = "candidate" if result["decision"]["candidate_accepted"] else "baseline"
+            if profile == "candidate" or result["decision"]["baseline_safe"]:
+                print(f"Next: make load-all CONFIG={profile} RUN={directory.name}")
 
 
 if __name__ == "__main__":
